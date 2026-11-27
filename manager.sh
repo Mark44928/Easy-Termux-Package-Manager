@@ -506,7 +506,7 @@ fzf_supports_ghost() {
 # --list-themes) are detected here and handled after all functions are defined (before FIRST_LOOP).
 case "${1:-}" in
     -h|--help|help)           CLI_MODE="help" ;;
-    -V|--version|version)     CLI_MODE="version" ;;
+    -V|--version|-v|version)    CLI_MODE="version" ;;
     --list-themes)            CLI_MODE="list-themes" ;;
     --theme)                  CLI_MODE="set-theme" ;;
     --export-theme)           CLI_MODE="export-theme" ;;
