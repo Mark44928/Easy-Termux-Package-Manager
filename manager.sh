@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/data/data/com.termux/files/usr/bin/env bash
 # shellcheck disable=SC2218,SC2034,SC2155,SC2207,SC2012,SC2086,SC2001,SC2016,SC2181
 
 # Every pipeline must report the failure of its first command, or "apt foo |

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/data/data/com.termux/files/usr/bin/env bash
 cd "$(dirname "$0")" || exit 1
 MANAGER="$PWD/../manager.sh"
 REAL_PREFIX="${TERMUX__PREFIX:-$PREFIX}"
