@@ -27,7 +27,7 @@ An **fzf-powered, interactive package manager** for [Termux](https://termux.dev)
 
 > The banner art is stored gzip-compressed in one line of `manager.sh` and decompressed at runtime — always pixel-accurate, never hand-drawn.
 
-## ⚡ Quick start
+## Quick start
 
 > Up and running in **three commands**:
 
@@ -61,38 +61,38 @@ The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install
 
 ---
 
-## ✨ Highlights
+## Highlights
 
 | | |
 |--|--|
-| 🎛️ **57 menu entries** (57 numbered actions + Exit row) | 🔄 **Upgrade center** — refresh → pick → autoremove → clean in one flow |
-| 👁️ **Simulate before changing** — dry-run previews (`apt -s`) | 📊 **Package stats & disk** — sizes, per-dir usage, biggest files, cache breakdown |
-| 🗃️ **Cache manager** — clean all or outdated `.deb`s, browse | 🌳 **Dependency tools** — recursive tree + orphan finder |
+| 🎛 **57 menu entries** (57 numbered actions + Exit row) | 🔄 **Upgrade center** — refresh → pick → autoremove → clean in one flow |
+| 👁 **Simulate before changing** — dry-run previews (`apt -s`) | 📊 **Package stats & disk** — sizes, per-dir usage, biggest files, cache breakdown |
+| 🗃 **Cache manager** — clean all or outdated `.deb`s, browse | 🌳 **Dependency tools** — recursive tree + orphan finder |
 | 🔍 **Package inspector** — info, deps, reverse deps, files, hold | 🩺 **Maintenance wizard** — on-demand or on-launch health pass |
-| 📚 **Bulk operations** — many at once, or multi-select lists | ⭐ **Favorites** — bookmark, pin to menu, reinstall all in one tap |
-| 🗂️ **Package groups** — curated bundles + your own saved ones | 📋 **History & log viewer** — filter, charts, errors, **undo** last removal |
+| 📚 **Bulk operations** — many at once, or multi-select lists |  **Favorites** — bookmark, pin to menu, reinstall all in one tap |
+| 🗂 **Package groups** — curated bundles + your own saved ones | 📋 **History & log viewer** — filter, charts, errors, **undo** last removal |
 | 🔒 **Quiet mode + safety lock** — skip or force all confirms | 💾 **Backup & restore** — your exact package set |
 | 📤 **Export/import** — plain text or JSON | 🔗 **Deep-dive tools** — deps, reverse deps, sizes, file lists |
 | 📌 **Pin/hold packages** — upgrades never break them | 🩹 **Self-healing** — fix broken dependencies with one tap |
-| ⚙️ **Persistent settings** — stored in `~/.pkg-manager.conf` | 🎨 **18 themes** (12 truecolor) + custom themes + Nerd Font or emoji icons |
+| ⚙ **Persistent settings** — stored in `~/.pkg-manager.conf` | 🎨 **18 themes** (12 truecolor) + custom themes + Nerd Font or emoji icons |
 | 🛟 **Plain-text fallback** — works without `fzf` | 📋 **Timestamped history** of every action |
 | 🆕 **New 4.0** | **Recycle bin** (reinstall from `.deb` offline), **system audit** (health score), **mark manual/auto**, **mirror speed test** (all 65 official mirrors), **watchlist**, **history charts** | 43–47 |
-| 🚀 **New 5.0** | **12 truecolor themes** (Dracula, Catppuccin, Tokyo Night, Nord, Gruvbox, One Dark, Solarized, Everforest, Rosé Pine, Greenit, Bluney, Yellen) + **theme hub** (preview all, export to `~/.termux/colors.properties`, create/edit custom themes), **essential toolkit** bundles, **system & network dashboard**, themed text mode, banner status strip, **fzf-first pickers** everywhere | 1–3, 42, 54–57, 58 |
-| ⌨️ **Consistent ESC** | ESC cancels everywhere — submenus go back a level, the top menu exits with a goodbye, and the package pickers say `Canceled.` and return (no more typed-name detours). If fzf itself ever breaks, the app explains why and finishes the session in numbered text mode | all views |
-| 🖥️ **New 5.1** | **Scriptable CLI**: `--check-updates` lists upgradable packages, `--quiet` prints just the count (for cron/status lines), `--doctor` runs the full system audit and exits — no menu needed | CLI |
+|  **New 5.0** | **12 truecolor themes** (Dracula, Catppuccin, Tokyo Night, Nord, Gruvbox, One Dark, Solarized, Everforest, Rosé Pine, Greenit, Bluney, Yellen) + **theme hub** (preview all, export to `~/.termux/colors.properties`, create/edit custom themes), **essential toolkit** bundles, **system & network dashboard**, themed text mode, banner status strip, **fzf-first pickers** everywhere | 1–3, 42, 54–57, 58 |
+| ⌨ **Consistent ESC** | ESC cancels everywhere — submenus go back a level, the top menu exits with a goodbye, and the package pickers say `Canceled.` and return (no more typed-name detours). If fzf itself ever breaks, the app explains why and finishes the session in numbered text mode | all views |
+| 🖥 **New 5.1** | **Scriptable CLI**: `--check-updates` lists upgradable packages, `--quiet` prints just the count (for cron/status lines), `--doctor` runs the full system audit and exits — no menu needed | CLI |
 | 🧰 **New 5.2** | **live package-info preview panes** in the install/uninstall pickers, a **not-installed-only** install list, uninstall's own finder, a **pre-flight batch preview** (aligned version column, installed-size total, already-present and not-found flags), a **banner that never hides** (it travels inside the picker as its header, so a terminal resize cannot wipe it), and a **text-mode fallback with an explanation** if fzf ever fails | 1, 2, all pickers |
-| 🆕 **New 5.3/5.3.1** | the **screen clears** at startup · a **ghost hint** in every picker's input line (with live package counts where they matter) · the menu **list shows the bare action label** while the **preview panel** carries the description, **what the action actually runs** (`apt install …`, `apt purge …`, `dpkg -L …`) and its row number · picker rows **never scroll sideways**: overflow is capped to the pane and fzf itself gets `--no-hscroll --ellipsis=…`, so every row stays anchored at its start (name always readable) instead of showing a `···`-wrapped middle slice · **polished pickers**: whole-row highlight, a slim scrollbar, ranking that prefers matches on the *name* over the description, and **Ctrl-Y copies the highlighted package name** · **one list style everywhere**: text mode uses the same right-aligned `N)` numbering and `❯` prompt in the main menu and every submenu · every submenu picker ends with **⬅️ Back to main menu** and **🚪 Exit pkg-manager** rows (selecting packages and then Back still installs them), and **Ctrl-Q** quits from any picker | 1, 2, all pickers |
+| 🆕 **New 5.3/5.3.1** | the **screen clears** at startup · a **ghost hint** in every picker's input line (with live package counts where they matter) · the menu **list shows the bare action label** while the **preview panel** carries the description, **what the action actually runs** (`apt install …`, `apt purge …`, `dpkg -L …`) and its row number · picker rows **never scroll sideways**: overflow is capped to the pane and fzf itself gets `--no-hscroll --ellipsis=…`, so every row stays anchored at its start (name always readable) instead of showing a `···`-wrapped middle slice · **polished pickers**: whole-row highlight, a slim scrollbar, ranking that prefers matches on the *name* over the description, and **Ctrl-Y copies the highlighted package name** · **one list style everywhere**: text mode uses the same right-aligned `N)` numbering and `❯` prompt in the main menu and every submenu · every submenu picker ends with **⬅ Back to main menu** and **🚪 Exit pkg-manager** rows (selecting packages and then Back still installs them), and **Ctrl-Q** quits from any picker | 1, 2, all pickers |
 | 🔍 **fzf integration** | fzf is a first-class picker: **every package prompt** (reinstall, purge, hold, info, notes, watch, …) opens as a fuzzy finder with the live info preview (ESC cancels back to the menu), multi-select install/uninstall with a **live package-info preview pane** (dpkg status + size-humanized `apt-cache show`, `bat`-colored), an **info pane on the main menu and command palette** describing every entry, search-result multi-pick, and the text-mode menu — all theme-colored, all with ESC fallback to typing | 1–3, 43 |
 | 📐 **Screen-adaptive** | the banner and status strip ride inside every picker (they are its header), so they survive a terminal resize; pickers still stay below 100% height (fullscreen fzf switches to the alternate screen and hides them), lists entries top-down in natural order, and moves the preview pane to the side on wide/landscape terminals or below on narrow ones | all fzf views |
 | 🧹 **Clean install picker** | only packages you have **not** installed are offered (no more scrolling past 500 installed names); uninstall gets its own finder with installed-only rows and a removal-flavoured preview | 1, 2 |
 
-## 🚀 Features
+## Features
 
 | Category | What you get | Menu |
 |----------|--------------|:----:|
 | 📦 **Basic** | Install, uninstall, reinstall/repair, upgrade center, clean cache, autoremove | 1–8 |
 | 📜 **Upgradable** | live upgradable list with per-package actions | 17 |
-| 👁️ **Preview** | Simulate install / remove / upgrade before doing anything | 24 |
+| 👁 **Preview** | Simulate install / remove / upgrade before doing anything | 24 |
 | 📊 **Insight** | Package stats & disk drill-down, package inspector, sizes, files, owner | 11–13, 25, 30 |
 | 🔗 **Relationships** | Dependency tree, dependencies, reverse dependencies, orphan finder | 9, 10, 50, 27 |
 | 📌 **Maintenance** | Pin/hold, purge, fix-broken, maintenance wizard (on-demand or on-launch) | 14–16, 31 |
@@ -102,7 +102,7 @@ The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install
 | 🆕 **New 3.0** | Local .deb, downgrade, download-only, hold version, file search, changelog, why, notes, snapshot, palette | 34–42 |
 | 🆕🆕 **New 4.0** | Watchlist, mirror speed test, system audit, mark manual/auto, recycle bin | 43–47 |
 | 🆕 **New 4.1** | Optional repositories, undo last batch, dependency tree, health dashboard, snapshot/diff hub | 48–52 |
-| 🚀🚀 **New 5.0** | Real terminal themes (truecolor + Termux `colors.properties` export), theme preview hub, **fzf-first pickers** (install/uninstall multi-select with previews, palette, text menu), **CLI flags** (`--help --version --theme --list-themes --export-theme --export-all-themes`), essential toolkit, system & network info, what's-new screen | 1–3, 42, 54–58 |
+|  **New 5.0** | Real terminal themes (truecolor + Termux `colors.properties` export), theme preview hub, **fzf-first pickers** (install/uninstall multi-select with previews, palette, text menu), **CLI flags** (`--help --version --theme --list-themes --export-theme --export-all-themes`), essential toolkit, system & network info, what's-new screen | 1–3, 42, 54–58 |
 
 ## 📋 Requirements
 
@@ -113,7 +113,7 @@ The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install
 - [`fzf`](https://github.com/junegunn/fzf) — **optional UI**: fuzzy menu, multi-select install/uninstall with previews, palette, and every submenu. `install.sh` never installs it; the app works in text mode without it. Disable with `FZF_ENABLED=0` (falls back to the numbered text lists).
 - **Nerd Font** — **CaskaydiaCove** (recommended) or **FiraCode** (alternative), both bundled in this repo (`fonts/`); the installer lets you pick and installs it safely (atomic temp-file + rename, then `termux-reload-settings`). Without one, switch to emoji icons from **Settings → Icons**.
 
-## 🛠️ Installation
+## 🛠 Installation
 
 ### Option 1 — One-liner (recommended)
 
@@ -164,7 +164,7 @@ pkg-manager      # installed via install.sh / manual method
 ./manager.sh     # or run straight from the cloned repo
 ```
 
-### ⌨️ Non-interactive flags
+### ⌨ Non-interactive flags
 
 ```bash
 pkg-manager --help             # full help text
@@ -221,12 +221,12 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 > **fzf** (installed by default) *is* the UI: type to filter, Enter to run. With neither fzf nor a TTY, just type the number and press Enter.
 
 ```text
- ✨ Easy Termux Package Manager · v5.3.1
+  Easy Termux Package Manager · v5.3.1
 
  1) 📦 Install a package
- 2) 🗑️ Uninstall a package
+ 2) 🗑 Uninstall a package
   ⋮
-58) ⚙️ Settings
+58) ⚙ Settings
  0) 🚪 Exit
 ❯
 ```
@@ -238,12 +238,12 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | # | Option | What it does |
 |:-:|--------|--------------|
 | 1 | 📦 Install a package | `apt install -y <name>` |
-| 2 | 🗑️  Uninstall a package | `apt remove -y <name>` |
+| 2 | 🗑  Uninstall a package | `apt remove -y <name>` |
 | 3 | 📜 List installed packages | `apt list --installed` |
 | 4 | 🔧 Reinstall / repair a package | `apt install --reinstall -y <name>` |
 | 5 | 🔄 Upgrade center | `apt update`, pick what to upgrade, then `apt autoremove` + `apt clean` |
 | 6 | 🧹 Clean download cache | `apt clean` |
-| 7 | ℹ️  Show package info | `apt show <name>` |
+| 7 | ℹ  Show package info | `apt show <name>` |
 | 8 | 🧽 Autoremove cleanup | `apt autoremove -y` |
 
 #### 🔗 Relationships & files (9–13)
@@ -252,9 +252,9 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 |:-:|--------|--------------|
 | 9 | 🔗 Dependencies | `apt depends <name>` |
 | 10 | 🔃 Reverse deps | `apt rdepends <name>` |
-| 11 | ⚖️  Package size | `apt-cache show <name>` |
+| 11 | ⚖  Package size | `apt-cache show <name>` |
 | 12 | 📁 Installed files | `dpkg -L <name>` |
-| 13 | 🏷️  File owner | `dpkg -S <path>` |
+| 13 | 🏷  File owner | `dpkg -S <path>` |
 
 #### 📌 Maintenance & safety (14–16, 31)
 
@@ -270,17 +270,17 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | # | Option | What it does |
 |:-:|--------|--------------|
 | 18 | 💾 Backup installed packages | dump names to `~/pkg-backup-*.txt` |
-| 19 | ♻️  Restore from backup | installs the listed packages (batched into one `apt install`, falls back to per-package reporting on failure) |
+| 19 | ♻  Restore from backup | installs the listed packages (batched into one `apt install`, falls back to per-package reporting on failure) |
 | 20 | 📤 Export package list | plain text, or JSON when `python3` is installed (else auto-falls back to text) |
 | 21 | 📥 Import package list | install from any list file |
 
-#### 🛠️ Tooling (22–24)
+#### 🛠 Tooling (22–24)
 
 | # | Option | What it does |
 |:-:|--------|--------------|
 | 22 | 🔧 Dependency doctor | check/install `fzf`, `git`, `curl`, `figlet` |
 | 23 | 📋 History & log viewer | view/filter the log (incl. **charts & statistics** — per-day bars, top actions), show errors, undo last removal, clear (undo reads the action log — keep “History log” enabled in Settings) |
-| 24 | 👁️  Simulate a change | `apt install -s` / `remove -s` / `upgrade -s` dry-runs |
+| 24 | 👁  Simulate a change | `apt install -s` / `remove -s` / `upgrade -s` dry-runs |
 
 #### 📊 Insight & upgrades (17, 25–27, 30)
 
@@ -288,7 +288,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 |:-:|--------|--------------|
 | 17 | 📈 Upgradable list | `apt list --upgradable` |
 | 25 | 📊 Package stats & disk | overview, per-directory disk usage, largest files, cache breakdown |
-| 26 | 🗃️  Cache manager | `apt clean`, `apt autoclean`, or browse cached `.deb` files |
+| 26 | 🗃  Cache manager | `apt clean`, `apt autoclean`, or browse cached `.deb` files |
 | 27 | 🌳 Dependency tools | recursive dependency tree + orphan finder |
 | 30 | 🔍 Package inspector | info + dependencies + reverse deps + installed files + hold status + **why it is installed** (manual/auto, repo origin, safe-removal hint) in one screen |
 
@@ -297,8 +297,8 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | # | Option | What it does |
 |:-:|--------|--------------|
 | 28 | 📚 Bulk operations | install/remove many, or multi-select from installed/upgradable lists |
-| 29 | ⭐ Favorites | add/remove/show, install all, install one, pin to main menu |
-| 32 | 🗂️  Package groups | curated bundles (web dev, python dev, media…) + custom groups |
+| 29 |  Favorites | add/remove/show, install all, install one, pin to main menu |
+| 32 | 🗂  Package groups | curated bundles (web dev, python dev, media…) + custom groups |
 
 #### 🆕 New in 3.0 — advanced (34–42)
 
@@ -306,7 +306,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 |:-:|--------|--------------|
 | 33 | 📁 Local .deb install | `dpkg -i <file>` then `apt --fix-broken install -y` if needed |
 | 34 | 🔧 Downgrade package | `apt install <pkg>=<ver>` from `apt-cache madison` |
-| 35 | 🗃️ Download only | `apt download` or `apt install --download-only` to cache |
+| 35 | 🗃 Download only | `apt download` or `apt install --download-only` to cache |
 | 36 | 📌 Hold specific version | install chosen version then `apt-mark hold` |
 | 37 | 🔎 File search (pre-install) | `apt-file search` / `pkgfile` or `dpkg -S` fallback |
 | 38 | 📋 Changelog | `apt changelog` / `apt-get changelog` or `apt show` |
@@ -319,11 +319,11 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 
 | # | Option | What it does |
 |:-:|--------|--------------|
-| 43 | 👁️ Package watchlist | track packages in `~/.pkg-manager-watch`, compare installed vs candidate versions, `termux-notification` summary when updates appear |
+| 43 | 👁 Package watchlist | track packages in `~/.pkg-manager-watch`, compare installed vs candidate versions, `termux-notification` summary when updates appear |
 | 44 | 🌐 Mirror speed test | times candidate mirrors (official + community), shows a ranked table, optionally rewrites the main repo line in `sources.list` (old file kept as `.bak`) and runs `apt update` |
-| 45 | 🛡️ System audit | health score from upgrades, orphans, holds, leftover configs, cache weight and free disk — with a findings list |
-| 46 | ☑️ Mark manual / auto | `apt-mark manual/auto`, show manual/auto lists, `apt satisfies` (what provides a virtual package) |
-| 47 | 🗑️ Recycle bin | with **Settings → Recycle bin** on, every remove/purge first downloads the `.deb` into `~/pkg-trash/`; restore one or all of them later via `dpkg -i` (+ `apt --fix-broken install`) — no network needed |
+| 45 | 🛡 System audit | health score from upgrades, orphans, holds, leftover configs, cache weight and free disk — with a findings list |
+| 46 | ☑ Mark manual / auto | `apt-mark manual/auto`, show manual/auto lists, `apt satisfies` (what provides a virtual package) |
+| 47 | 🗑 Recycle bin | with **Settings → Recycle bin** on, every remove/purge first downloads the `.deb` into `~/pkg-trash/`; restore one or all of them later via `dpkg -i` (+ `apt --fix-broken install`) — no network needed |
 
 > The mirror test only touches the **main** repo line; `root` and `x11` repos in `sources.list.d/` are never modified.
 
@@ -334,17 +334,17 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | 48 | 📂 Optional repositories | add/remove `root` and `x11` snippet files under `sources.list.d/` (files are kept as `disabled.bak` before removal), peek the main line |
 | 49 | 📋 Undo last batch | audit-logged replay/reverse of the last install/remove/purge batch — pick the entry to invert |
 | 50 | 🔗 Dependency tree | colored dependency graph for one package: forward `Depends`/`Recommends`/`Suggests` tree, reverse dependents, and whether it was installed manually or pulled in as a dependency |
-| 51 | 🛡️ Health dashboard | combined check: upgradables, broken deps, disk headroom, cache weight, stale locks, dpkg state — with repair suggestions |
+| 51 | 🛡 Health dashboard | combined check: upgradables, broken deps, disk headroom, cache weight, stale locks, dpkg state — with repair suggestions |
 | 52 | 💾 Snapshot / Diff | shortcut to the full snapshot hub (same as row 41) |
 
-#### 🚀 New in 5.0 — self-update, toolkit, dashboards (53–57)
+#### New in 5.0 — self-update, toolkit, dashboards (53–57)
 
 | # | Option | What it does |
 |:-:|--------|--------------|
-| 53 | ⬆️ Update pkg-manager | downloads the latest `manager.sh` from GitHub, syntax-checks it (`bash -n`), then atomically replaces the running copy |
-| 54 | ⚡ Essential toolkit | one-tap bundles: Core (git, curl, wget, nano, termux-tools) · Dev (python, nodejs, jq) · Net (openssh, rsync, nmap) · Power (htop, ripgrep, fd, tree, bat) · Media (ffmpeg, mpv, yt-dlp) · Themes (starship, micro, neovim, lazygit) · or everything |
+| 53 | ⬆ Update pkg-manager | downloads the latest `manager.sh` from GitHub, syntax-checks it (`bash -n`), then atomically replaces the running copy |
+| 54 |  Essential toolkit | one-tap bundles: Core (git, curl, wget, nano, termux-tools) · Dev (python, nodejs, jq) · Net (openssh, rsync, nmap) · Power (htop, ripgrep, fd, tree, bat) · Media (ffmpeg, mpv, yt-dlp) · Themes (starship, micro, neovim, lazygit) · or everything |
 | 55 | 🌐 System & network info | read-only dashboard: kernel, CPU, RAM, disk, Termux version, batteries via `termux-battery-status`, public IP via curl |
-| 56 | 🚀 What's new in v5.3.1 | the changelog screen for this release |
+| 56 |  What's new in v5.3.1 | the changelog screen for this release |
 
 > Self-update replaces the script you are currently running (repo copy or `$PREFIX/bin/pkg-manager`) and asks first — restart the app to use the new version.
 
@@ -352,7 +352,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 
 | # | Option | What it does |
 |:-:|--------|--------------|
-| 57 | ⚙️  Settings | backend, **Themes & terminal colors** (theme hub: pick / preview / export palette / restore), icons, toggles, quiet mode, safety lock |
+| 57 | ⚙  Settings | backend, **Themes & terminal colors** (theme hub: pick / preview / export palette / restore), icons, toggles, quiet mode, safety lock |
 | 60+ | 📍 Pinned: *name* | one-tap install of a pinned favorite (appears when Favorites are pinned) |
 | 0 | 🚪 Exit | — |
 
@@ -364,23 +364,23 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 
 1. Install (any option above) and run `pkg-manager`
 2. Pick **🔄 Upgrade center** first — refresh lists, upgrade, autoremove, and clean in one flow
-3. Visit **⚙️  Settings** to pick your backend (`apt`/`pkg`), color theme, quiet mode, and safety lock
+3. Visit **⚙  Settings** to pick your backend (`apt`/`pkg`), color theme, quiet mode, and safety lock
 4. Optional: **💾 Backup installed packages** so you can restore later
-5. Optional: ⭐ **Favorites** the packages you always want around — pin them to the main menu or reinstall them all from any fresh setup
+5. Optional:  **Favorites** the packages you always want around — pin them to the main menu or reinstall them all from any fresh setup
 
 ### 💾 Backup / restore workflow
 
 ```bash
 # Create a backup (option 19) → ~/pkg-backup-20260802-123456-<pid>.txt
 # On a fresh device:
-#   Option 20 → pick the file → confirm → everything reinstalls
+# Option 20 → pick the file → confirm → everything reinstalls
 # Or restore with a one-liner (the app batches the same way):
 tr ' ' '\n' < ~/pkg-backup-*.txt | xargs apt install -y
 ```
 
-### ⚙️ Settings & config
+### ⚙ Settings & config
 
-Inside **⚙️ Settings** (main menu 57, the last numbered row) you get: package manager, **Themes & terminal colors** (the single theme entry — opens the theme hub: pick / preview all / create or edit a custom theme / apply to Termux / export palette / restore), icons, safety confirms, history log, show config file, quiet mode, safety lock, maintenance on launch, recycle bin, **fzf picker** (on/off), and Back.
+Inside **⚙ Settings** (main menu 57, the last numbered row) you get: package manager, **Themes & terminal colors** (the single theme entry — opens the theme hub: pick / preview all / create or edit a custom theme / apply to Termux / export palette / restore), icons, safety confirms, history log, show config file, quiet mode, safety lock, maintenance on launch, recycle bin, **fzf picker** (on/off), and Back.
 
 Settings are persisted to `~/.pkg-manager.conf`:
 
@@ -459,7 +459,7 @@ A few ground rules to keep the docs in sync:
 - Run `make lint` (`bash -n` + shellcheck) after every edit — it takes seconds.
 - Run the full suite only at the end of a cross-cutting change: `bash tests/run-tests.sh` (fakebin stubs for `apt`/`dpkg`/`fzf` + 192 scenario tests, ~6 min). It has no per-test filter, so don't use it as a routine check.
 
-### 🛠️ Make targets (developers)
+### 🛠 Make targets (developers)
 
 Termux needs `pkg install make shellcheck` once. From the repo root:
 
@@ -485,22 +485,21 @@ Distributed under the [MIT License](LICENSE).
 ```
     ________________  __  ___
    / ____/_  __/ __ \/  |/  /
-  / __/   / / / /_/ / /|_/ / 
- / /___  / / / ____/ /  / /  
-/_____/ /_/ /_/   /_/  /_/   
+  / __/   / / / /_/ / /|_/ /
+ / /___  / / / ____/ /  / /
+/_____/ /_/ /_/   /_/  /_/
 ```
 
 **Easy Termux Package Manager** · v5.3.1 · MIT
 
-Made with ❤️ for the Termux community — found a bug? [open an issue](https://github.com/Mark44928/Easy-Termux-Package-Manager/issues), have an idea? ship a PR.
+Made with ❤ for the Termux community — found a bug? [open an issue](https://github.com/Mark44928/Easy-Termux-Package-Manager/issues), have an idea? ship a PR.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/Mark44928/Easy-Termux-Package-Manager/pulls)
 
 </div>
 
-
-## 🛠️ More from Mark44928
+## 🛠 More from Mark44928
 
 Tiny, dependency-free tools from the same family:
 
