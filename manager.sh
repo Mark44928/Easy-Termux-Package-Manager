@@ -4472,10 +4472,25 @@ do_mirror() {
     fi
 }
 
+# Audit scoring weights/thresholds (were bare magic numbers in do_audit).
+# Health score starts at AUDIT_BASE_SCORE and is reduced per issue below.
+readonly AUDIT_BASE_SCORE=100
+readonly AUDIT_UPGRADE_MANY=20        # upgrades at/above this count as "many"
+readonly AUDIT_PENALTY_UPGRADE_MANY=15
+readonly AUDIT_PENALTY_UPGRADE_SOME=5
+readonly AUDIT_PENALTY_RESIDUAL=5
+readonly AUDIT_PENALTY_CACHE=5
+readonly AUDIT_CACHE_LIMIT_KIB=102400  # 100 MiB, in KiB (du -sk units)
+readonly AUDIT_PENALTY_DISK=10
+readonly AUDIT_DISK_MIN_KIB=512000     # 500 MiB, in KiB (df -Pk units)
+readonly AUDIT_GRADE_EXCELLENT=90
+readonly AUDIT_GRADE_GOOD=70
+readonly AUDIT_GRADE_ATTENTION=40
+
 do_audit() {
     say "$ICON_SHIELD  System audit — checking your Termux install..."
     log "audit"
-    local score=100
+    local score=$AUDIT_BASE_SCORE
     local -a issues=()
     local up_n orph_n held_n res_n cache_k disk_k up out
     # 1. available upgrades (unknown ≠ zero when apt fails)
@@ -4486,11 +4501,11 @@ do_audit() {
         up_n=$(printf '%s\n' "$out" | grep -c . || true)
     fi
     if [ "$up_n" -gt 0 ]; then
-        if [ "$up_n" -ge 20 ]; then
-            score=$((score-15))
+        if [ "$up_n" -ge "$AUDIT_UPGRADE_MANY" ]; then
+            score=$((score-AUDIT_PENALTY_UPGRADE_MANY))
             issues+=("$up_n packages can be upgraded — run the Upgrade center")
         else
-            score=$((score-5))
+            score=$((score-AUDIT_PENALTY_UPGRADE_SOME))
             issues+=("$up_n package(s) can be upgraded")
         fi
     fi
@@ -4525,28 +4540,28 @@ do_audit() {
         res_n=$(printf '%s\n' "$out" | awk '$1=="rc" && NF>1' | grep -c . || true)
     fi
     if [ "$res_n" -gt 0 ]; then
-        score=$((score-5))
+        score=$((score-AUDIT_PENALTY_RESIDUAL))
         issues+=("$res_n package(s) still have leftover config files (purge them)")
     fi
     # 5. cache weight
     cache_k=$(du -sk "$PREFIX/var/cache/apt/archives" 2>/dev/null | awk '{print $1}')
-    if [ -n "$cache_k" ] && [ "$cache_k" -gt 102400 ]; then
-        score=$((score-5))
+    if [ -n "$cache_k" ] && [ "$cache_k" -gt "$AUDIT_CACHE_LIMIT_KIB" ]; then
+        score=$((score-AUDIT_PENALTY_CACHE))
         issues+=("package cache is over 100 MiB — clean it with the Cache manager")
     fi
     # 6. free disk on $PREFIX
     disk_k=$(df -Pk "$PREFIX" 2>/dev/null | awk 'NR==2{print $4}')
-    if [ -n "$disk_k" ] && [ "$disk_k" -lt 512000 ]; then
-        score=$((score-10))
+    if [ -n "$disk_k" ] && [ "$disk_k" -lt "$AUDIT_DISK_MIN_KIB" ]; then
+        score=$((score-AUDIT_PENALTY_DISK))
         issues+=("less than 500 MiB free on the Termux prefix")
     fi
     [ "$score" -lt 0 ] && score=0
     say ""
     say "════════ Audit report ════════"
     local grade
-    if [ "$score" -ge 90 ]; then grade="excellent"
-    elif [ "$score" -ge 70 ]; then grade="good"
-    elif [ "$score" -ge 40 ]; then grade="needs attention"
+    if [ "$score" -ge "$AUDIT_GRADE_EXCELLENT" ]; then grade="excellent"
+    elif [ "$score" -ge "$AUDIT_GRADE_GOOD" ]; then grade="good"
+    elif [ "$score" -ge "$AUDIT_GRADE_ATTENTION" ]; then grade="needs attention"
     else grade="critical"
     fi
     say "$ICON_CHART Health score: $score/100 ($grade)"
