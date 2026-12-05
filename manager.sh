@@ -2017,7 +2017,7 @@ do_simulate() {
 
 do_stats() {
     local a
-    a=$(pick_menu "$ICON_CHART  Package stats & disk" "Overview" "Disk usage by directory" "Largest files" "Cache breakdown" "Back")
+    a=$(pick_menu "$ICON_CHART  Package stats & disk" "Overview" "Disk usage by directory" "Largest files" "Cache breakdown")
     [ -n "$a" ] || return
     case "$a" in
         Overview)
@@ -2105,7 +2105,7 @@ do_cache() {
     else
         warn "$ICON_CACHE  Could not read cache size."
     fi
-    a=$(pick_menu "$ICON_CACHE  Cache manager" "Clean all cached files (apt clean)" "Remove only outdated .deb (autoclean)" "Show cached files" "Back")
+    a=$(pick_menu "$ICON_CACHE  Cache manager" "Clean all cached files (apt clean)" "Remove only outdated .deb (autoclean)" "Show cached files")
     [ -n "$a" ] || return
     case "$a" in
         *"Clean all"*)
@@ -2168,7 +2168,7 @@ dep_tree() {
 
 do_deptools() {
     local a block orphans n
-    a=$(pick_menu "$ICON_TREE  Dependency tools" "Dependency tree" "Orphan finder" "Back")
+    a=$(pick_menu "$ICON_TREE  Dependency tools" "Dependency tree" "Orphan finder")
     [ -n "$a" ] || return
     case "$a" in
         *"tree"*)
@@ -2222,7 +2222,7 @@ do_deptools() {
 
 do_bulk() {
     local a names n sel
-    a=$(pick_menu "$ICON_BULK  Bulk operations" "Install multiple packages" "Remove multiple packages" "Remove (pick from installed list)" "Upgrade (pick from upgradable list)" "Back")
+    a=$(pick_menu "$ICON_BULK  Bulk operations" "Install multiple packages" "Remove multiple packages" "Remove (pick from installed list)" "Upgrade (pick from upgradable list)")
     [ -n "$a" ] || return
     case "$a" in
         Install*)
@@ -2342,7 +2342,7 @@ pick_upgradable() {
 do_favs() {
     local a name n
     if have_fzf; then
-        a=$(pick_menu "$ICON_STAR  Favorites" "Add favorite" "Remove favorite" "Show favorites" "Install all favorites" "Pin favorites to main menu: $(onoff "$FAVS_PINNED")" "Install one favorite" "Back")
+        a=$(pick_menu "$ICON_STAR  Favorites" "Add favorite" "Remove favorite" "Show favorites" "Install all favorites" "Pin favorites to main menu: $(onoff "$FAVS_PINNED")" "Install one favorite")
     else
         printf '1) Add favorite\n2) Remove favorite\n3) Show favorites\n4) Install all favorites\n5) Pin favorites to main menu: %s\n6) Install one favorite\n7) Back\n> ' "$(onoff "$FAVS_PINNED")" >&2
         read -r a
@@ -2685,8 +2685,7 @@ do_settings() {
         "$ICON_LOCK  Safety lock: $(onoff "$LOCK")"
         "$ICON_MAINT  Maintenance on launch: $(onoff "$STARTUP_CHECK")"
         "$ICON_TRASH  Recycle bin (archive on remove): $(onoff "$RECYCLE")"
-        "$ICON_SEARCH  fzf picker: $(fzf_label)"
-        "$ICON_BACK  Back")
+        "$ICON_SEARCH  fzf picker: $(fzf_label)")
     if have_fzf; then
         choice=$(pick_menu "$ICON_SETTINGS  Settings" "${settings_items[@]}")
     else
@@ -2797,7 +2796,7 @@ do_history() {
         say "No history yet — run some actions first!"
         return
     fi
-    a=$(pick_menu "$ICON_HISTORY  History & log viewer" "Show all history" "Show errors & failures" "Show installs / removals" "Charts & statistics" "Undo last removal" "Clear history" "Back")
+    a=$(pick_menu "$ICON_HISTORY  History & log viewer" "Show all history" "Show errors & failures" "Show installs / removals" "Charts & statistics" "Undo last removal" "Clear history")
     [ -n "$a" ] || return
     case "$a" in
         *"all history"*)
