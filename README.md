@@ -15,6 +15,10 @@
 
 # Easy Termux Package Manager
 
+[![CI](https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/ci.yml/badge.svg)](https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/ci.yml)
+[![Pages](https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/pages.yml/badge.svg)](https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/pages.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Install, remove, inspect, back up, and repair packages on Termux — without memorizing `apt` or `pkg` syntax.
 
 `apt` or `pkg` for Newbies.
