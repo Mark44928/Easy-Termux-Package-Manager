@@ -155,7 +155,7 @@ unset FAKE_UPGRADABLE
 T groups_show      <(printf '32\n1\n')                 "git tools"
 T groups_install   <(printf '32\n2\n1\ny\n')           "Installing group"
 T group_create     <(printf '32\n4\nmytools\ncurl wget\n') "created" ".pkg-manager-groups|"
-T bulk_pick_rm     <(printf '28\n3\n1 2\ny\n')         "✓ python3"
+T bulk_pick_rm     <(printf '28\n3\n1 2\ny\n')         "packages remove complete"
 T bulk_pick_up     <(printf '28\n4\n1\ny\n')           "✓ python3"
 T fav_pin          <(printf '29\n5\n')                 "Favorites pinned"
 T pin_installed    <(printf '58\ny\n')                 "Installing python3"
@@ -329,7 +329,7 @@ T theme_preview    <(printf '57\n2\n2\n')                     "Theme preview" "|
 
 # --- v5.0 new main-menu features ---
 T essentials_core  <(printf '54\n1\ny\n')                  "✓ git"
-T essentials_all   <(printf '54\n7\ny\n')                  "✓ bat"
+T essentials_all   <(printf '54\n7\ny\n')                  "packages install complete"
 T sysinfo_ok       <(printf '55\n')                        "System & network info"
 T whatsnew_ok      <(printf '56\n')                        "What's new"
 
@@ -337,7 +337,7 @@ T whatsnew_ok      <(printf '56\n')                        "What's new"
 # first arg = main-menu pick since text fzf menus answer before the numbered
 # prompt); empty queue = ESC/abort → typed/numeric fallback.
 F fzf_install_pick    <(printf 'y\n\n0\n')                 "✓ git"    "📦 Install a package" "git"
-F fzf_install_multi   <(printf 'y\n\n0\n')                 "✓ git"    "📦 Install a package" "MULTI:git figlet"
+F fzf_install_multi   <(printf 'y\n\n0\n')                 "packages install complete"    "📦 Install a package" "MULTI:git figlet"
 # ESC in the package picker cancels back to the main menu (no typed-name prompt)
 F fzf_install_cancel <(printf '\n0\n')                 "Canceled" "📦 Install a package"
 F fzf_uninstall_pick  <(printf 'y\n\n0\n')                 "✓ python3" "🗑️ Uninstall a package" "python3"

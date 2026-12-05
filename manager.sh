@@ -544,6 +544,31 @@ err()  { printf '%s\n' "$(paint "$RED" "✗ $1")"; }
 warn() { printf '%s\n' "$(paint "$YELLOW" "⚠ $1")"; }
 dim()  { printf '%s\n' "$(paint "$DIM" "$1")"; }
 
+# run_spinner <message> <cmd...> — run a command, streaming its live output to
+# the terminal (so a long apt call shows real progress instead of looking hung),
+# and save the combined output in $SPIN_OUT for hint parsing. Returns the
+# command's exit code. On a TTY a short spinner runs until the first output.
+SPIN_OUT=""
+run_spinner() {
+    local msg="$1"; shift
+    SPIN_OUT=$(scratch_new) || { "$@"; return $?; }
+    printf '%s\n' "$msg" >&2
+    if [ -t 2 ] && [ "${NO_SPINNER:-0}" != "1" ]; then
+        "$@" >"$SPIN_OUT" 2>&1 &
+        local pid=$! spin='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0
+        while kill -0 "$pid" 2>/dev/null; do
+            printf '\b%s' "${spin:i++%10:1}" >&2
+            sleep 0.1
+        done
+        wait "$pid"; local rc=$?
+        printf '\r\033[K' >&2
+        cat "$SPIN_OUT" >&2
+        return $rc
+    fi
+    "$@" 2>&1 | tee "$SPIN_OUT" >&2
+    return ${PIPESTATUS[0]}
+}
+
 # hr — a full-width themed rule; section — a themed sub-header
 hr() {
     local w line
@@ -1396,7 +1421,10 @@ run_multi_op() {
         done
     fi
     if [ "$total" -eq 1 ]; then
-        if out=$("$MGR" "$op" -y "${uniq[0]}" 2>&1); then
+        run_spinner "$ICON_INSTALL $op ${uniq[0]}..." "$MGR" "$op" -y "${uniq[0]}"
+        local rc=$?
+        out=$(cat "$SPIN_OUT")
+        if [ "$rc" -eq 0 ]; then
             hint=$(apt_hint "$out")
             log "$op ${uniq[0]}"
             if [ -n "$hint" ]; then
@@ -1411,8 +1439,11 @@ run_multi_op() {
         log_err "$op ${uniq[0]}: ${hint:-$op failed}"
         return 1
     fi
-    if out=$("$MGR" "$op" -y "${uniq[@]}" 2>&1); then
-        for p in "${uniq[@]}"; do ok "$p"; done
+    run_spinner "$ICON_INSTALL $op $total packages..." "$MGR" "$op" -y "${uniq[@]}"
+    local rc=$?
+    out=$(cat "$SPIN_OUT")
+    if [ "$rc" -eq 0 ]; then
+        ok "$total packages $op complete"
         log "$op ${uniq[*]}"
         return 0
     fi
@@ -1457,9 +1488,11 @@ do_install() {
     fi
     ask_name "Package name to install"
     [ -n "$PKG_NAME" ] || { warn "No package name given."; return; }
-    say "$ICON_INSTALL Installing $PKG_NAME..."
     local out hint
-    if out=$("$MGR" install -y "$PKG_NAME" 2>&1); then
+    run_spinner "$ICON_INSTALL Installing $PKG_NAME..." "$MGR" install -y "$PKG_NAME"
+    local rc=$?
+    out=$(cat "$SPIN_OUT")
+    if [ "$rc" -eq 0 ]; then
         log "install $PKG_NAME"
         hint=$(apt_hint "$out")
         if [ -n "$hint" ]; then
@@ -1492,9 +1525,11 @@ do_uninstall() {
         return
     fi
     [ "$RECYCLE" = "1" ] && archive_pkg "$PKG_NAME"
-    say "$ICON_UNINSTALL  Removing $PKG_NAME..."
     local out hint
-    if out=$("$MGR" remove -y "$PKG_NAME" 2>&1); then
+    run_spinner "$ICON_UNINSTALL  Removing $PKG_NAME..." "$MGR" remove -y "$PKG_NAME"
+    local rc=$?
+    out=$(cat "$SPIN_OUT")
+    if [ "$rc" -eq 0 ]; then
         log "remove $PKG_NAME"
         hint=$(apt_hint "$out")
         if [ -n "$hint" ]; then
