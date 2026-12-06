@@ -328,7 +328,7 @@ unset THEME
 T theme_preview    <(printf '57\n2\n2\n')                     "Theme preview" "|dracula|"
 
 # --- v5.0 new main-menu features ---
-T essentials_core  <(printf '54\n1\ny\n')                  "✓ git"
+T essentials_core  <(printf '54\n1\ny\n')                  "packages install complete"
 T essentials_all   <(printf '54\n7\ny\n')                  "packages install complete"
 T sysinfo_ok       <(printf '55\n')                        "System & network info"
 T whatsnew_ok      <(printf '56\n')                        "What's new"

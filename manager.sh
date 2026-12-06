@@ -38,6 +38,15 @@ scratch_new() {
     _SCRATCH+=("$f")
     printf '%s\n' "$f"
 }
+# Drop one tracked path. "${arr[@]/x/}" would leave an empty element behind.
+scratch_drop() {
+    local drop=$1 f
+    local -a kept=()
+    for f in "${_SCRATCH[@]}"; do
+        if [ -n "$f" ] && [ "$f" != "$drop" ]; then kept+=("$f"); fi
+    done
+    _SCRATCH=("${kept[@]}")
+}
 # fzf's rc signals: 0 picked, 1 ESC/back, >=2 broken. Pickers are always run
 # under $(...), so state must cross the subshell through a file, like
 # request_app_exit. A session-scoped broken marker flip has_fzf() false for
@@ -3801,7 +3810,7 @@ do_snapshot() {
                 rm -f "$file"
             fi
             rm -rf "$stage" 2>/dev/null
-            _SCRATCH=("${_SCRATCH[@]/$stage/}")
+            scratch_drop "$stage"
             ;;
         List*)
             say "$ICON_BACKUP Snapshots in $HOME:"
@@ -3877,7 +3886,7 @@ do_snapshot() {
             if ! tar -xzf "$file" -C "$stage_d" --no-same-owner --no-same-permissions 2>/dev/null; then
                 err "Restore failed (tar could not unpack it)"
                 rm -rf "$stage_d"
-                _SCRATCH=("${_SCRATCH[@]/"$stage_d"/}")
+                scratch_drop "$stage_d"
                 return
             fi
             # gate every extracted member
@@ -3895,7 +3904,7 @@ do_snapshot() {
             if [ "$ok" != "1" ]; then
                 err "Archive contains an unexpected member: $bad — refusing to restore"
                 rm -rf "$stage_d"
-                _SCRATCH=("${_SCRATCH[@]/"$stage_d"/}")
+                scratch_drop "$stage_d"
                 return
             fi
             # copy back one by one, backing up existing files first
@@ -3910,7 +3919,7 @@ do_snapshot() {
                 safe_cp "$f" "$HOME/$base" || { err "Failed to write $HOME/$base"; continue; }
             done
             rm -rf "$stage_d"
-            _SCRATCH=("${_SCRATCH[@]/"$stage_d"/}")
+            scratch_drop "$stage_d"
             [ "$bak_count" -gt 0 ] && dim "  Backed up $bak_count existing file(s) to *.pkg-manager.bak"
             ok "Snapshot restored to $HOME"
 
@@ -3957,7 +3966,7 @@ archive_pkg() {
         if mv -f -- "$deb" "$TRASH_DIR/"; then moved=1; fi
     done
     rm -rf "$stage"
-    _SCRATCH=("${_SCRATCH[@]/$stage/}")
+    scratch_drop "$stage"
     if [ "$moved" = "1" ]; then
         log "recycle archive $pkg"
         ok "$pkg archived to the recycle bin ($TRASH_DIR)."
