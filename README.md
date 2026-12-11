@@ -29,6 +29,14 @@ An **fzf-powered, interactive package manager** for [Termux](https://termux.dev)
 
 > The banner art is stored gzip-compressed in one line of `manager.sh` and decompressed at runtime — always pixel-accurate, never hand-drawn.
 
+<!-- screenshots -->
+
+## Screenshots
+
+![Package manager docs (live site)](docs/screenshot-web.png)
+
+![pkg-manager --help](docs/screenshot-term.png)
+
 ## Quick start
 
 > Up and running in **three commands**:
