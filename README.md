@@ -33,8 +33,6 @@ An **fzf-powered, interactive package manager** for [Termux](https://termux.dev)
 
 ## Screenshots
 
-![Package manager docs (live site)](docs/screenshot-web.png)
-
 ![pkg-manager --help](docs/screenshot-term.png)
 
 ## Quick start
