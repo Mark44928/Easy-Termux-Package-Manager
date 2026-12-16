@@ -14,7 +14,7 @@ set -o pipefail
 [ -v RECYCLE ] && RECYCLE_ENV=$RECYCLE || RECYCLE_ENV=""
 [ -v FZF_ENABLED ] && FZF_ENABLED_ENV=$FZF_ENABLED || FZF_ENABLED_ENV=""
 
-VERSION="5.3.1"
+VERSION="5.4.0"
 MGR="apt"
 THEME="green"
 CONFIRM=1
@@ -670,7 +670,7 @@ valid_pkg_name() {
     case "$1" in
         ""|-*|*" "*|*'|'*|*';'*|*'&'*) return 1 ;;
     esac
-    printf '%s\n' "$1" | grep -qE '^[A-Za-z0-9][A-Za-z0-9+:._~-]*$'
+    grep -qE '^[A-Za-z0-9][A-Za-z0-9+:._~-]*$' <<< "$1"
 }
 
 # filter_pkgs — read newline-separated names on stdin, print only valid ones
@@ -683,6 +683,7 @@ filter_pkgs() {
 
 build_menu() {
     OPTION_INSTALL="$ICON_INSTALL Install a package"
+    OPTION_SEARCH="$ICON_SEARCH Search packages"
     OPTION_UNINSTALL="$ICON_UNINSTALL Uninstall a package"
     OPTION_LIST="$ICON_LIST List installed packages"
     OPTION_REINSTALL="$ICON_REINSTALL Reinstall / repair a package"
@@ -757,6 +758,7 @@ build_menu() {
     declare -gA MENU_DESC=()
     _menu_desc() { MENU_DESC["$1"]="$2"; }
     _menu_desc "$OPTION_INSTALL"       "Install one or more packages (fzf multi-select with a live apt-cache info preview)"
+    _menu_desc "$OPTION_SEARCH"        "Search the repositories by name or description, then install a match straight away"
     _menu_desc "$OPTION_UNINSTALL"     "Remove installed packages, keeping .deb copies in the recycle bin first"
     _menu_desc "$OPTION_LIST"          "Show every installed package, or filter by a substring"
     _menu_desc "$OPTION_REINSTALL"     "Re-download and reinstall a package to repair a broken one"
@@ -798,7 +800,7 @@ build_menu() {
     _menu_desc "$OPTION_WHY"           "Explain why a package is installed (manual or pulled in)"
     _menu_desc "$OPTION_NOTES"         "Attach personal notes to packages"
     _menu_desc "$OPTION_SNAPSHOT"      "Full snapshot of packages, favorites, groups, notes as a tar.gz"
-    _menu_desc "$OPTION_PALETTE"       "Command palette: fuzzy-filter all 57 menu entries"
+    _menu_desc "$OPTION_PALETTE"       "Command palette: fuzzy-filter all 58 menu entries"
     _menu_desc "$OPTION_WATCH"         "Watchlist: get told when watched packages change version"
     _menu_desc "$OPTION_MIRROR"         "Time every mirror and switch to the fastest one"
     _menu_desc "$OPTION_AUDIT"         "System audit with a health score and repair suggestions"
@@ -822,6 +824,7 @@ build_menu() {
     declare -gA MENU_DETAIL=()
     _menu_detail() { MENU_DETAIL["$1"]="$2"; }
     _menu_detail "$OPTION_INSTALL"      "runs: apt install <pkgs> — one batch call"
+    _menu_detail "$OPTION_SEARCH"       "runs: apt-cache search <term> → info brief → apt install <pkg>"
     _menu_detail "$OPTION_UNINSTALL"    "runs: apt remove <pkgs> (archives the .deb first if RECYCLE=1)"
     _menu_detail "$OPTION_LIST"         "runs: apt list --installed / dpkg-query, optional substring filter"
     _menu_detail "$OPTION_REINSTALL"    "runs: apt install --reinstall <pkg>"
@@ -882,7 +885,7 @@ build_menu() {
     _menu_detail "$OPTION_EXIT"         "leaves pkg-manager"
 
     MENU_ITEMS=(
-        "$OPTION_INSTALL" "$OPTION_UNINSTALL" "$OPTION_LIST" "$OPTION_REINSTALL"
+        "$OPTION_INSTALL" "$OPTION_SEARCH" "$OPTION_UNINSTALL" "$OPTION_LIST" "$OPTION_REINSTALL"
         "$OPTION_UPDATE" "$OPTION_CLEAN" "$OPTION_INFO" "$OPTION_AUTOREMOVE"
         "$OPTION_DEPENDS" "$OPTION_RDEPENDS" "$OPTION_SIZE" "$OPTION_FILES" "$OPTION_OWNER"
         "$OPTION_HOLD" "$OPTION_PURGE" "$OPTION_FIXBROKEN" "$OPTION_UPGRADABLE"
@@ -988,7 +991,9 @@ main_menu() {
             echo "$OPTION_EXIT"
             return
         fi
-        if [[ "$n" =~ ^[0-9]+$ ]]; then
+        # length guard: a huge digit string would make the test builtin emit
+        # "integer expected" noise; anything past 4 digits is out of range
+        if [[ "$n" =~ ^[0-9]+$ ]] && [ "${#n}" -le 4 ]; then
             if [ "$n" -eq 0 ]; then
                 echo "$OPTION_EXIT"
                 return
@@ -1064,7 +1069,7 @@ ask_name() {
     # name that is only in the repo would otherwise die later with raw
     # apt-mark/dpkg errors ("can not be marked as it is not installed")
     if [ -n "$PKG_NAME" ] && [ "$kind" = "installed" ] \
-       && ! list_installed_names | grep -Fxq -- "$PKG_NAME"; then
+       && ! grep -Fxq -- "$PKG_NAME" <<< "$(list_installed_names)"; then
         warn "'$PKG_NAME' is not installed."
         PKG_NAME=""
     fi
@@ -1112,6 +1117,64 @@ confirm_danger() {
     else
         confirm "$1"
     fi
+}
+
+# pkg_search_results <term> — print matching "name - description" rows
+# (apt-cache search). The fzf branch turns them into a name|display
+# picker; the text branch lists them numbered; the CLI --search prints
+# them as-is. Names go through filter_pkgs() before any apt call.
+pkg_search_results() {
+    local term="$1" out
+    [ -n "$term" ] || return 0
+    # Capture first so apt-cache's own exit code survives: a `| head -n 40`
+    # tail under pipefail would turn head's early-exit SIGPIPE into a bogus
+    # failure on long result lists. The 40-row cap moves into awk, which
+    # reads to the end — no second pipe to race.
+    out=$(apt-cache search -- "$term" 2>/dev/null) || return $?
+    printf '%s\n' "$out" | awk 'NF { if (++n <= 40) print }'
+}
+
+# pkg_brief <name> — one-screen summary of a package BEFORE it gets
+# installed: state (installed version vs candidate), download size, and the
+# first description line. Read-only (apt-cache show/policy + the installed
+# list); do_search prints it between picking a result and the install
+# confirm, and the text-mode install path prints it before apt runs, so
+# nothing is pulled in blind. Returns 1 (after an err line) when the name
+# has no record in the package lists.
+pkg_brief() {
+    local name="$1"
+    [ -n "$name" ] || return 1
+    local rec desc cand size_b size_h state iv
+    rec=$(apt-cache show -- "$name" 2>/dev/null | grep -v '^WARNING:' || true)
+    if [ -z "$rec" ]; then
+        err "Package not found: $name — check the name (use Search packages), or run Upgrade center to refresh the lists."
+        return 1
+    fi
+    desc=$(printf '%s\n' "$rec" | awk '/^Description:/ { sub(/^Description: */, ""); print; exit }')
+    size_b=$(printf '%s\n' "$rec" | awk '/^Size:/ { print $2; exit }')
+    size_h=""
+    case "$size_b" in
+        ''|*[!0-9]*) ;;
+        *) size_h=$(awk -v b="$size_b" 'BEGIN { split("B KB MB GB TB", u, " "); i = 1
+                while (b >= 1024 && i < 5) { b /= 1024; i++ }
+                printf "%.1f %s", b, u[i] }') ;;
+    esac
+    cand=$(apt-cache policy -- "$name" 2>/dev/null | awk '/^  Candidate:/ { print $2; exit }')
+    [ "$cand" = "(none)" ] && cand=""
+    if grep -Fxq -- "$name" <<< "$(list_installed_names)"; then
+        iv=$(dpkg-query -W -f='${Version}' "$name" 2>/dev/null || true)
+        if [ -n "$cand" ] && [ "$cand" != "$iv" ]; then
+            state="$(paint "$YELLOW" "installed $iv") · upgrade to $cand available"
+        else
+            state="$(paint "$GREEN" "installed ${iv:-?}") · up to date"
+        fi
+    else
+        state="$(paint "$CYAN" "not installed") · candidate ${cand:-?}"
+    fi
+    printf '  %s\n' "$(paint "$CYAN" "$name") — $state"
+    [ -n "$desc" ] && printf '  %s\n' "$(paint "$DIM" "$desc")"
+    [ -n "$size_h" ] && printf '  %s\n' "$(paint "$DIM" "download size: ~$size_h")"
+    return 0
 }
 
 list_installed_names() {
@@ -1378,21 +1441,21 @@ pause() {
 apt_hint() {
     local out="$1"
     case "$out" in
-        *"Unable to locate package"*)           echo "Package not found — check the name (use Search to find it)." ;;
-        *"has no installation candidate"*)      echo "Package not found in the repositories." ;;
+        *"Unable to locate package"*)           echo "Package not found — check the name (try Search packages, or: pkg-manager --search <term>)." ;;
+        *"has no installation candidate"*)      echo "Package not found in the repositories — try Search packages, or run Upgrade center to refresh the lists." ;;
         *"is already the newest version"*)      echo "Package is already installed and up to date." ;;
         *"already installed"*)                  echo "Package is already installed." ;;
-        *"is held back"*)                       echo "Package is held back and won't be upgraded." ;;
+        *"is held back"*)                       echo "Package is held back and won't be upgraded — unhold it under Pin / hold packages first." ;;
         *"not installed, so not removed"*)      echo "Package is not installed — nothing to remove or purge." ;;
         *"is not installed"*)                   echo "Package is not installed." ;;
-        *"is not going to be installed"*)       echo "Cannot install — broken or conflicting dependencies." ;;
-        *"trying to overwrite"*)                echo "File conflict between packages." ;;
-        *"No space left"*|*"no space left"*)   echo "Not enough disk space to complete the operation." ;;
-        *"Permission denied"*)                  echo "Permission denied." ;;
+        *"is not going to be installed"*)       echo "Cannot install — broken or conflicting dependencies (try Fix broken packages)." ;;
+        *"trying to overwrite"*)                echo "File conflict between packages — if the file is stray, move it aside and retry." ;;
+        *"No space left"*|*"no space left"*)   echo "Not enough disk space — free space (Cache manager) and retry." ;;
+        *"Permission denied"*)                  echo "Permission denied — check the file/path is under \$PREFIX or \$HOME." ;;
         *"Could not get lock"*|*"dpkg was locked"*|*"dpkg is locked"*) echo "Another package operation is running — wait a moment and retry." ;;
-        *"Failed to fetch"*)                    echo "Network or repository error while downloading." ;;
-        *"held broken packages"*)               echo "Held or broken packages blocked the fix — try Pin/hold or fix manually." ;;
-        *"Unable to correct problems"*)         echo "Dependency problems prevent this action." ;;
+        *"Failed to fetch"*)                    echo "Network or repository error while downloading — check the connection, then run Upgrade center." ;;
+        *"held broken packages"*)               echo "Held or broken packages blocked the fix — try Pin/hold or Fix broken packages." ;;
+        *"Unable to correct problems"*)         echo "Dependency problems prevent this action — run Fix broken packages." ;;
         *"depends on"*|*"has unmet dependencies"*) echo "Unmet dependencies — run Fix broken packages." ;;
         *)                                      echo "" ;;
     esac
@@ -1497,6 +1560,11 @@ do_install() {
     fi
     ask_name "Package name to install"
     [ -n "$PKG_NAME" ] || { warn "No package name given."; return; }
+    # Text mode has no live preview pane — give the typed name the same
+    # one-screen summary the fzf picker shows, before apt runs. pkg_brief's
+    # own not-found message is non-fatal here: apt stays the authority and
+    # prints the canonical error + hint below.
+    pkg_brief "$PKG_NAME" || true
     local out hint
     run_spinner "$ICON_INSTALL Installing $PKG_NAME..." "$MGR" install -y "$PKG_NAME"
     local rc=$?
@@ -1517,6 +1585,139 @@ do_install() {
             err "Failed to install $PKG_NAME."
         fi
         log_err "install $PKG_NAME: ${hint:-install failed}"
+        printf '%s\n' "$out" | tail -n 4
+        case "$hint" in
+            *"Package not found"*)
+                dim "  tip: '$PKG_NAME' was not found — try Search packages (menu row 2), or: pkg-manager --search $PKG_NAME" ;;
+        esac
+    fi
+}
+
+# do_search — search the repositories, then offer to install a match.
+# fzf: same name|display picker + pkg_preview_cmd() preview as install.
+# Text: numbered name - description list. ESC/Back cancels; nothing is
+# installed without the normal confirm_danger() prompt afterwards.
+do_search() {
+    local term=""
+    printf '❯ Search term: ' >&2
+    read -r term
+    term=$(printf '%s\n' "$term" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    [ -n "$term" ] || { warn "No search term given."; return; }
+    case "$term" in
+        -*) err "Invalid search term: '$term'"; return ;;
+    esac
+    log "search $term"
+    say "$ICON_SEARCH  Search results for \"$term\":"
+    local results names sel input rc search_rc n
+    # Capture the rc too: a real apt-cache failure (unreadable lists) must
+    # not read as "no matches". Termux's apt-cache exits 0 even with no
+    # matches, so a non-zero rc here means a genuine failure — same reading
+    # the --search CLI applies.
+    results=$(pkg_search_results "$term"); search_rc=$?
+    if [ "$search_rc" -ne 0 ]; then
+        err "Search failed — run Upgrade center to refresh the lists, then retry."
+        return
+    fi
+    if [ -z "$results" ]; then
+        warn "No packages match \"$term\". Try a shorter term, or run Upgrade center to refresh the lists."
+        return
+    fi
+    # Mark results that are already installed (both branches pick it up, the
+    # fzf row's field 1 stays the bare name): search is for discovery, and a
+    # "(installed)" hint keeps a re-install from being a blind choice. The
+    # installed list goes through a file because an empty first FILE would
+    # make awk's NR==FNR trick swallow the stdin pass.
+    local instf
+    instf=$(scratch_new) || instf=""
+    if [ -n "$instf" ]; then
+        list_installed_names > "$instf" 2>/dev/null || :
+        if [ -s "$instf" ]; then
+            results=$(awk -F' - ' -v IF="$instf" '
+                NR == FNR { installed[$0] = 1; next }
+                NF { print $0 (((($1) in installed)) ? "  · installed" : "") }
+                ' "$instf" - <<< "$results")
+        fi
+        rm -f "$instf"; scratch_drop "$instf"
+    fi
+    if have_fzf; then
+        # Rows are name|display like fzf_pick_pkgs: field 1 is the bare
+        # name, the display column is capped to the pane, and selecting
+        # a row returns field 1 — so fzf returns the ORIGINAL row here
+        # and the name is recovered with cut -d'|' -f1.
+        local rcap n0
+        rcap=$(fzf_disp_max)
+        input=$(printf '%s\n' "$results" | awk -F' - ' -v cap="$rcap" '
+            function clip(s) { return (length(s) > cap) ? substr(s, 1, cap) "…" : s }
+            NF { print $1 "|" clip("【 】 " $0) }')
+        n0=$(printf '%s\n' "$results" | grep -c . || true)
+        FZF_PREVIEW=$(pkg_preview_cmd install)
+        FZF_NTH="--delimiter=| --nth=1,2 --with-nth=2"
+        FZF_GHOST="type to filter ${n0:-?} result(s) · ESC back"
+        sel=$(printf '%s\n' "$input" "$OPTION_SUB_EXIT|$OPTION_SUB_EXIT" "$OPTION_APP_EXIT|$OPTION_APP_EXIT" | fzf_select \
+            "Search: $term — ESC to abort" "search ❯ " 0 \
+            --header="＋ install · ? preview · / search" \
+            --footer="$n0 match(es) for \"$term\" │ ? preview · Y copy · ESC back · ^Q quit" \
+            --marker="✓ " --pointer="▶" --gutter=" " --no-separator) || sel=""
+        FZF_PREVIEW=""; FZF_NTH=""; FZF_GHOST=""
+        [ -n "$sel" ] && sel=$(printf '%s\n' "$sel" | cut -d'|' -f1 | sed '/^$/d' | filter_pkgs | head -n 1)
+        # Exit row / Ctrl-Q is not a cancel — the main loop answers it with
+        # the farewell (same contract as use_fzf_for_op).
+        [ -n "$sel" ] || { app_exit_wanted || say "Canceled."; return; }
+    else
+        names=$(printf '%s\n' "$results" | awk -F' - ' 'NF {print $1}' | filter_pkgs)
+        [ -n "$names" ] || { warn "No valid package names in the results."; return; }
+        # Same numbered-list style as every other text-mode list: build the
+        # rows in an array, let list_numbered size the number column for the
+        # Back/Exit rows, and select from the array (no temp file, no sed).
+        local -a _srows=()
+        local line pickn
+        while IFS= read -r line || [ -n "$line" ]; do
+            [ -n "$line" ] || continue
+            _srows+=("$line")
+        done <<< "$results"
+        n=${#_srows[@]}
+        list_numbered 2 "${_srows[@]}"
+        num_row $((n + 1)) "$OPTION_SUB_EXIT" >&2
+        num_row $((n + 2)) "$OPTION_APP_EXIT" >&2
+        printf '❯ Pick a number to install, or %s for back: ' "$((n + 1))" >&2
+        read -r pickn
+        case "$pickn" in
+            # non-numeric, or 4+ digits (far past the 40-row cap): the test
+            # builtin would emit "integer expected" noise on huge values
+            ''|*[!0-9]*|[0-9][0-9][0-9][0-9]*)
+                app_exit_wanted || say "Canceled."; return ;;
+        esac
+        if [ "$pickn" -eq $((n + 2)) ]; then
+            # App exit is not a cancel — pick_menu/pick_one are silent here
+            # too; the main loop answers the flag with the farewell.
+            request_app_exit
+            return
+        fi
+        if [ "$pickn" -lt 1 ] || [ "$pickn" -gt "$n" ]; then
+            app_exit_wanted || say "Canceled."; return
+        fi
+        sel=$(printf '%s\n' "${_srows[$((pickn - 1))]}" | awk -F' - ' '{print $1}' | filter_pkgs)
+        [ -n "$sel" ] || { app_exit_wanted || say "Canceled."; return; }
+    fi
+    # Show what we're about to install BEFORE asking: state (installed vs
+    # candidate), size, description. Read-only, so a cancel costs nothing.
+    pkg_brief "$sel" || true
+    if ! confirm_danger "$ICON_INSTALL  Install $sel?"; then
+        say "Canceled."
+        return
+    fi
+    local out hint
+    run_spinner "$ICON_INSTALL Installing $sel..." "$MGR" install -y "$sel"
+    rc=$?
+    out=$(cat "$SPIN_OUT")
+    if [ "$rc" -eq 0 ]; then
+        log "install $sel"
+        hint=$(apt_hint "$out")
+        if [ -n "$hint" ]; then ok "$hint"; else ok "$sel installed!"; fi
+    else
+        hint=$(apt_hint "$out")
+        if [ -n "$hint" ]; then err "$hint"; else err "Failed to install $sel."; fi
+        log_err "install $sel: ${hint:-install failed}"
         printf '%s\n' "$out" | tail -n 4
     fi
 }
@@ -1642,7 +1843,7 @@ do_upgrade_center() {
             --header="＋ upgrade · Tab multi · ESC back · ctrl-q quits" --footer="? preview · $n updates │ ESC back · ^Q quit")
         FZF_PREVIEW=""; FZF_NTH=""; FZF_GHOST=""
         [ -n "$usel" ] || { app_exit_wanted || say "Canceled."; return; }
-        if printf '%s\n' "$usel" | cut -d$'\x1f' -f1 | grep -qx "All packages"; then
+        if grep -qx "All packages" <<< "$(printf '%s\n' "$usel" | cut -d$'\x1f' -f1)"; then
             choice="All packages"
         else
             choice=$(printf '%s\n' "$usel" | cut -d$'\x1f' -f1 | sort -u)
@@ -2199,9 +2400,7 @@ do_deptools() {
                     on { for (i=1;i<=NF;i++)
                             if ($i ~ /^[A-Za-z][A-Za-z0-9+.:~-]*$/ && $i !~ /^[0-9][0-9.:-]+$/) print $i }
                 ')
-    printf '  apt lists           %s bytes\n' "${lists_bytes:-0}"
-    printf '  cached .deb files   %s bytes\n' "${archives_bytes:-0}"
-    if [ -n "$orphans" ]; then
+                if [ -n "$orphans" ]; then
                     n=$(printf '%s\n' "$orphans" | wc -l)
                     say "Found $n orphaned package(s):"
                     printf '%s\n' "$orphans"
@@ -2309,6 +2508,7 @@ pick_names() {
         read -r sel
         for i in $sel; do
             case "$i" in ''|*[!0-9]*) continue ;; esac
+            [ "${#i}" -le 4 ] || continue
             if [ "$i" -ge 1 ] && [ "$i" -le "$n" ]; then
                 printf '%s\n' "$(sed -n "${i}p" "$tmp")"
             fi
@@ -2340,6 +2540,7 @@ pick_upgradable() {
         read -r sel
         for i in $sel; do
             case "$i" in ''|*[!0-9]*) continue ;; esac
+            [ "${#i}" -le 4 ] || continue
             if [ "$i" -ge 1 ] && [ "$i" -le "$n" ]; then
                 printf '%s\n' "$(sed -n "${i}p" "$tmp")"
             fi
@@ -2349,7 +2550,7 @@ pick_upgradable() {
 }
 
 do_favs() {
-    local a name n
+    local a name n tmp
     if have_fzf; then
         a=$(pick_menu "$ICON_STAR  Favorites" "Add favorite" "Remove favorite" "Show favorites" "Install all favorites" "Pin favorites to main menu: $(onoff "$FAVS_PINNED")" "Install one favorite")
     else
@@ -2388,9 +2589,9 @@ do_favs() {
                     else
                         err "Could not save favorites."; rm -f "$tmp"
                     fi
-                    else
-                        err "Could not create temp file for favorites."
-                    fi
+                else
+                    err "Could not create temp file for favorites."
+                fi
             fi
             [ "$FAVS_PINNED" = "1" ] && build_menu
             ;;
@@ -2541,7 +2742,7 @@ do_backup() {
 
 install_from_list() {
     local file="$1" action="$2" list
-    if command -v python3 >/dev/null 2>&1 && head -c 1 "$file" | grep -q '{'; then
+    if command -v python3 >/dev/null 2>&1 && [ "$(head -c 1 "$file")" = "{" ]; then
         # JSON export from this tool: {"packages": [...]}
         list=$(python3 -c 'import json,sys
 try:
@@ -3079,7 +3280,7 @@ group_names() {
 }
 
 do_groups() {
-    local a gname gpkgs line n
+    local a gname gpkgs line n custom_names
     a=$(pick_menu "$ICON_GROUPS  Package groups" "Show all groups" "Install a group" "Remove a group's packages" "Create custom group" "Delete custom group" "Back")
     [ -n "$a" ] || return
     case "$a" in
@@ -3258,8 +3459,8 @@ do_downgrade() {
     fi
     [ -n "$picked" ] || { say "Canceled."; return; }
     case "$picked" in -* ) err "Invalid version."; return ;; esac
-    if ! printf '%s\n' "$vers" | grep -Fxq -- "$picked"; then err "Invalid version selection."; return; fi
-    if ! printf '%s\n' "$picked" | grep -qE '^[A-Za-z0-9._+~:-]+$'; then err "Invalid version format."; return; fi
+    if ! grep -Fxq -- "$picked" <<< "$vers"; then err "Invalid version selection."; return; fi
+    if ! grep -qE '^[A-Za-z0-9._+~:-]+$' <<< "$picked"; then err "Invalid version format."; return; fi
     if ! confirm_danger "$ICON_REINSTALL Downgrade $PKG_NAME to $picked?"; then say "Canceled."; return; fi
     say "$ICON_REINSTALL Downgrading $PKG_NAME=$picked..."
     if out=$("$MGR" install -y "$PKG_NAME=$picked" 2>&1); then
@@ -3331,14 +3532,14 @@ do_holdver() {
             fi
             [ -n "$picked" ] || return
             case "$picked" in -* ) err "Invalid version."; return ;; esac
-            if ! printf '%s\n' "$vers" | grep -Fxq -- "$picked"; then err "Invalid version selection."; return; fi
-            if ! printf '%s\n' "$picked" | grep -qE '^[A-Za-z0-9._+~:-]+$'; then err "Invalid version format."; return; fi
+            if ! grep -Fxq -- "$picked" <<< "$vers"; then err "Invalid version selection."; return; fi
+            if ! grep -qE '^[A-Za-z0-9._+~:-]+$' <<< "$picked"; then err "Invalid version format."; return; fi
             say "Installing $PKG_NAME=$picked then holding..."
             if out=$("$MGR" install -y "$PKG_NAME=$picked" 2>&1) && apt-mark hold "$PKG_NAME" 2>/dev/null; then log "holdver $PKG_NAME=$picked"; ok "$PKG_NAME held at $picked"; else err "Failed to hold $PKG_NAME at $picked"; log_err "holdver $PKG_NAME=$picked failed"; fi
             ;;
         Show*)
             say "$ICON_HOLD Held packages (with versions):"
-            local held
+            local held ver
             held=$(apt-mark showhold 2>/dev/null)
             if [ -n "$held" ]; then
                 while IFS= read -r p; do
@@ -3412,8 +3613,8 @@ do_why() {
     log "why $PKG_NAME"
     say "$ICON_DEPENDS Why is $PKG_NAME installed?"
     local manual auto
-    if apt-mark showmanual 2>/dev/null | grep -Fxq "$PKG_NAME"; then manual=1; else manual=0; fi
-    if apt-mark showauto 2>/dev/null | grep -Fxq "$PKG_NAME"; then auto=1; else auto=0; fi
+    if grep -Fxq "$PKG_NAME" <<< "$(apt-mark showmanual 2>/dev/null)"; then manual=1; else manual=0; fi
+    if grep -Fxq "$PKG_NAME" <<< "$(apt-mark showauto 2>/dev/null)"; then auto=1; else auto=0; fi
     if [ "$manual" = "1" ]; then ok "$PKG_NAME was manually installed"; elif [ "$auto" = "1" ]; then warn "$PKG_NAME was auto-installed as dependency"; else say "Install status unknown (not in manual/auto lists)"; fi
     say "Reverse dependencies (who needs it):"
     local out
@@ -3442,9 +3643,9 @@ do_largest() {
     while IFS=$'\t' read -r kib pkg; do
         [ -n "$pkg" ] || continue
         reason='unknown'
-        if printf '%s\n' "$manual" | grep -Fxq "$pkg"; then
+        if grep -Fxq "$pkg" <<< "$manual"; then
             reason='manual'
-        elif printf '%s\n' "$auto" | grep -Fxq "$pkg"; then
+        elif grep -Fxq "$pkg" <<< "$auto"; then
             reason='auto'
         fi
         mb=$(awk -v k="$kib" 'BEGIN {printf "%.1f", k/1024}')
@@ -3453,7 +3654,7 @@ do_largest() {
 }
 
 do_triage() {
-    local installed manual auto up held residual broken orphans orphan_kib orphan_mib total_kib lists_bytes archives_bytes
+    local installed manual auto up held residual broken orphans orphan_kib orphan_mib total_kib lists_bytes archives_bytes simout audit_out
     command -v dpkg-query >/dev/null 2>&1 || { err "dpkg-query is required"; return 1; }
     installed=$(dpkg-query -W -f='${Package}\n' 2>/dev/null | grep -c . || true)
     manual=$(apt-mark showmanual 2>/dev/null | grep -c . || true)
@@ -3661,6 +3862,7 @@ do_lock() {
 do_restore_lock() {
     local path="${1:-$HOME/pkg-lock.txt}" mode="${2:---dry-run}" line pkg version i=0 total=0 batch_count=0
     local pkgs=()
+    local -a batch=()
     case "$mode" in --dry-run|--apply) ;; *) err "usage: --restore-lock [path] [--dry-run|--apply]"; return 2 ;; esac
     [ -f "$path" ] || { err "lock file not found: $path"; return 1; }
     while IFS= read -r line || [ -n "$line" ]; do
@@ -3696,7 +3898,7 @@ do_restore_lock() {
 
 do_notes() {
     local NOTES_FILE="$HOME/.pkg-manager-notes"
-    local a
+    local a tmp line
     a=$(pick_menu "$ICON_MEMO  User notes" "Add note" "Remove note" "Show all notes" "Search notes" "Show note for package" "Back")
     [ -n "$a" ] || return
     case "$a" in
@@ -3780,7 +3982,8 @@ do_notes() {
 }
 
 do_snapshot() {
-    local a
+    local a picked
+    local -a _sel=()
     a=$(pick_menu "$ICON_BACKUP  Full snapshot" "Create snapshot" "List snapshots" "Diff snapshots" "Restore snapshot" "Delete snapshot" "Back")
     [ -n "$a" ] || return
     case "$a" in
@@ -3845,8 +4048,13 @@ do_snapshot() {
                 printf '❯ Pick 2 (space-separated numbers): ' >&2
                 read -r picked
                 picked=$(printf '%s\n' "$picked" | tr ' ' '\n' | while read -r n; do
-                    # reject non-numeric n before arithmetic ever sees it
-                    case "$n" in [0-9]|[0-9][0-9]) printf '%s\n' "${snap_files[$((n-1))]}" ;; esac
+                    # reject non-numeric n before arithmetic ever sees it,
+                    # and 0/out-of-range — a bash negative index would
+                    # silently pick the LAST snapshot
+                    case "$n" in
+                        [1-9]|[1-9][0-9])
+                            [ "$n" -le "${#snap_files[@]}" ] && printf '%s\n' "${snap_files[$((n-1))]}" ;;
+                    esac
                 done | tr '\n' ' ')
                 mapfile -t _sel < <(printf '%s\n' "$picked" | tr ' ' '\n' | awk 'NF')
                 [ ${#_sel[@]} -ge 2 ] || { say "Need 2 snapshots."; return; }
@@ -4140,9 +4348,13 @@ do_marks() {
             [ -n "$expr" ] || { warn "Nothing to look up."; return; }
             case "$expr" in -* ) err "Expression must not start with '-'."; return ;; esac
             log "satisfies: $expr"
-            # apt-cache pkgnames has no provides-query on Termux; search names+descriptions
+            # apt-cache pkgnames has no provides-query on Termux; search names+descriptions.
+            # Capture first and cap in awk: a `| head -n 30` tail under pipefail
+            # turns head's early-exit SIGPIPE into a bogus failure on result
+            # lists longer than 30 rows (same pattern as pkg_search_results).
             say "$ICON_DEPENDS Packages matching/providing \"$expr\":"
-            if out=$(apt-cache search -- "$expr" 2>/dev/null | awk 'NF' | head -n 30) && [ -n "$out" ]; then
+            out=$(apt-cache search -- "$expr" 2>/dev/null | awk 'NF { if (++n <= 30) print }')
+            if [ -n "$out" ]; then
                 printf '%s\n' "$out"
             else
                 err "No packages provide \"$expr\"."
@@ -4153,7 +4365,8 @@ do_marks() {
 }
 
 do_watch() {
-    local a p
+    local a p tmp
+    local -a _wl=()
     local watch_items=(
         "Add package to watchlist"
         "Remove package from watchlist"
@@ -4397,7 +4610,7 @@ do_mirror() {
     wait
     cat "$probe_file".lock-* > "$probe_file" 2>/dev/null || true
     rm -f "$probe_file".lock-*
-    local results="" unreachable=0 responded=0
+    local unreachable=0 responded=0
     if [ -s "$probe_file" ]; then
         results=$(sort -n -s "$probe_file")
         responded=$(printf '%s\n' "$results" | grep -c .)
@@ -4530,7 +4743,7 @@ do_audit() {
     fi
     if [ "$orph_n" -gt 0 ]; then
         score=$((score-orph_n))
-        issues+=("$orph_n orphaned package(s) can be autoremoved (option 29 or 9)")
+        issues+=("$orph_n orphaned package(s) can be autoremoved (option 9, or the Orphan finder under option 28)")
     fi
     # 3. held packages (informational)
     if ! out=$(apt-mark showhold 2>/dev/null); then
@@ -4585,7 +4798,7 @@ do_audit() {
         say "$ICON_ERROR Findings:"
         printf '  • %s\n' "${issues[@]}"
         say ""
-        say "$ICON_MAINT Tip: option 33 (Maintenance wizard) fixes most of these in one flow."
+        say "$ICON_MAINT Tip: option 32 (Maintenance wizard) fixes most of these in one flow."
     else
         say ""
         ok "No issues found — your install looks healthy!"
@@ -4756,7 +4969,6 @@ do_palette() {
     else
         printf '❯ Palette — type substring to filter (empty for all): ' >&2
         read -r picked
-        local all
         all=$(printf '%s\n' "${MENU_ITEMS[@]}")
         if [ -n "$picked" ]; then all=$(printf '%s\n' "$all" | grep -iF -- "$picked" || printf '%s\n' "$all"); fi
         if ! tmp=$(scratch_new); then return; fi
@@ -4771,6 +4983,7 @@ do_palette() {
     say "$ICON_WAND Running: $picked"
     case "$picked" in
         "$OPTION_INSTALL") do_install ;;
+        "$OPTION_SEARCH") do_search ;;
         "$OPTION_UNINSTALL") do_uninstall ;;
         "$OPTION_LIST") do_list ;;
         "$OPTION_REINSTALL") do_reinstall ;;
@@ -4864,7 +5077,7 @@ normalize_theme_color() {
 
 # do_theme_edit — create or edit a small JSON theme file and apply it.
 do_theme_edit() {
-    local name slug c p g y r d cur tmp
+    local name slug c p g y r d cur tmp v
     printf 'Custom theme name [custom-1]: '
     read -r name
     name="${name:-custom-1}"
@@ -4889,7 +5102,9 @@ do_theme_edit() {
         normalize_theme_color "$v" >/dev/null || { err "Invalid color: $v (use #rrggbb or 0-255)"; return 1; }
     done
     mkdir -p "$CUSTOM_THEME_DIR" || { err "Cannot create $CUSTOM_THEME_DIR"; return 1; }
-    tmp="$CUSTOM_THEME_DIR/.$slug.json.$$"
+    # mktemp, not a predictable .$slug.json.$$ name: the write below is a
+    # plain `>`, and a planted symlink at a fixed path would redirect it.
+    tmp=$(mktemp "$CUSTOM_THEME_DIR/.$slug.json.XXXXXX" 2>/dev/null) || { err "Could not create a temp theme file."; return 1; }
     if ! printf '{\n  "name": "%s",\n  "cyan": "%s",\n  "pink": "%s",\n  "green": "%s",\n  "yellow": "%s",\n  "red": "%s",\n  "dim": "%s"\n}\n' \
         "$slug" "$c" "$p" "$g" "$y" "$r" "$d" > "$tmp"; then
         err "Could not write theme file."; rm -f "$tmp"; return 1
@@ -5059,6 +5274,7 @@ do_whatsnew() {
     dim "  solarized · everforest · rosepine (plus the 7 legacy 256-color ones)"
     say "  Theme hub: preview every theme, and export the palette to"
     dim "  ~/.termux/colors.properties so the whole terminal matches the app"
+    dim "  (find it under Settings → Themes & terminal colors)"
     say "  Truecolor in plain text mode too — menus, ok/warn/err all themed"
     say "  Status strip under the banner (manager · theme · installed count)"
     say "  $ICON_BOLT Essential toolkit — one-tap curated package bundles"
@@ -5102,7 +5318,16 @@ do_whatsnew() {
     dim "    package sizes print human-readable instead of raw bytes/KiB"
     dim "  row overflow no longer scrolls sideways (fzf gets --no-hscroll,"
     dim "    and --tiebreak ranks matches on the name first)"
-    dim "  Themes → Settings → Color theme, or the theme hub in the main menu."
+    say "  NEW in v5.4:"
+    dim "  Search packages (menu row 2): apt-cache search by name OR"
+    dim "    description, pick a match (fzf or numbered), see an info brief"
+    dim "    — installed/candidate state, size, description — then install"
+    dim "    with the normal confirm; already-installed hits are marked"
+    dim "  the text-mode install path shows the same info brief before apt"
+    dim "    runs, so no package is installed blind"
+    dim "  CLI --search: distinct exit codes (0 hits / 1 no-match / 2 bad"
+    dim "    usage), option-injection guard on the term"
+    dim "  friendlier apt error hints (held packages, disk space, locks, …)"
 }
 
 # ============================================================================
@@ -5133,7 +5358,7 @@ refresh_fzf_cache() {
         {
             # stage with mktemp rather than fixed $HOME paths: a fixed name can
             # be pre-planted as a symlink and redirect the rewrite
-            local inst tmp
+            local inst tmp search_rc=0
             inst=$(mktemp "$HOME/.pkg-manager-fzf-inst.XXXXXX" 2>/dev/null) || inst=""
             tmp=$(mktemp "$HOME/.pkg-manager-fzf-cache.XXXXXX" 2>/dev/null) || tmp=""
             if [ -z "$inst" ] || [ -z "$tmp" ]; then
@@ -5141,10 +5366,20 @@ refresh_fzf_cache() {
                 rm -f "$inst" "$tmp"; return
             fi
             dpkg-query -W -f='${Package}\n' 2>/dev/null | sort > "$inst" 2>/dev/null || : > "$inst"
-            if apt-cache search ".*" 2>/dev/null | sed -E 's/^([^ ]+) - (.*)$/\1|\2/' \
-                | awk -F'|' 'NR == FNR { installed[$1] = 1; next }
-                    $1 != "" && !($1 in installed) && !seen[$1]++' "$inst" - \
-                > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+            # The NR == FNR trick needs a NON-EMPTY first file: with zero
+            # packages installed it would swallow the whole search pass, so
+            # fall back to a plain dedupe of the same rows.
+            if [ -s "$inst" ]; then
+                apt-cache search ".*" 2>/dev/null | sed -E 's/^([^ ]+) - (.*)$/\1|\2/' \
+                    | awk -F'|' 'NR == FNR { installed[$1] = 1; next }
+                        $1 != "" && !($1 in installed) && !seen[$1]++' "$inst" - \
+                    > "$tmp" 2>/dev/null || search_rc=$?
+            else
+                apt-cache search ".*" 2>/dev/null | sed -E 's/^([^ ]+) - (.*)$/\1|\2/' \
+                    | awk -F'|' '$1 != "" && !seen[$1]++' - \
+                    > "$tmp" 2>/dev/null || search_rc=$?
+            fi
+            if [ "$search_rc" -eq 0 ] && [ -s "$tmp" ]; then
                 # sanity check: refuse to replace a good cache with an empty one
                 if mv "$tmp" "$FZF_CACHE"; then
                     :
@@ -5339,7 +5574,6 @@ fzf_select() {
     [ "$errfile" != /dev/null ] && rm -f "$errfile"
     if [ "$rc" -eq 130 ]; then
         # ESC / Ctrl-C in fzf exits 130 — a normal cancel, NOT a broken fzf.
-        [ "$errfile" != /dev/null ] && rm -f "$errfile"
         return 1
     fi
     if [ "$rc" -ge 2 ]; then
@@ -5410,6 +5644,7 @@ pick_menu() {
     list_numbered 2 "$@"
     num_row "$exit_n" "$OPTION_SUB_EXIT" >&2
     num_row "$app_n" "$OPTION_APP_EXIT" >&2
+    [ -t 0 ] && dim '  Enter a number · blank backs out' >&2
     printf '❯ ' >&2
     read -r pick
     case "$pick" in
@@ -5436,12 +5671,13 @@ pick_multi() {
         return $?
     fi
     local prompt="${PICK_MULTI_PROMPT:-Pick (space-separated numbers, or n): }"
-    local tok exit_n app_n
+    local tok exit_n app_n _picks
     exit_n=$(( $# + 1 ))
     app_n=$(( $# + 2 ))
     list_numbered 2 "$@"
     num_row "$exit_n" "$OPTION_SUB_EXIT" >&2
     num_row "$app_n" "$OPTION_APP_EXIT" >&2
+    [ -t 0 ] && dim '  Space-separated numbers · n or blank cancels' >&2
     printf '%s' "$prompt" >&2
     read -r _picks
     case "$_picks" in ""|n|N|no) return 1 ;; esac
@@ -5468,6 +5704,7 @@ pick_one() {
         return $?
     fi
     local exit_n app_n pick n i
+    local -a _items=()
     exit_n=$(( $(printf '%s\n' "$list" | grep -c .) + 1 ))
     app_n=$(( exit_n + 1 ))
     # Width-aware rows (aligned when a list runs to two digits); matches the
@@ -5477,6 +5714,7 @@ pick_one() {
     list_numbered 2 "${_items[@]}"
     num_row "$exit_n" "$OPTION_SUB_EXIT" >&2
     num_row "$app_n" "$OPTION_APP_EXIT" >&2
+    [ -t 0 ] && dim '  Enter a number · blank backs out' >&2
     printf '%s' "$prompt" >&2
     read -r pick
     case "$pick" in
@@ -5600,7 +5838,7 @@ batch_preview() {
         [ -n "$size_kb" ] && case "$size_kb" in *[!0-9]*) size_kb="" ;; esac
         [ -n "$size_kb" ] && inst_total=$((inst_total + size_kb))
         local tag=""
-        if dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q "install ok installed"; then
+        if grep -q "install ok installed" <<< "$(dpkg-query -W -f='${Status}' "$p" 2>/dev/null)"; then
             tag="  $ICON_ERROR already installed"
             have_inst=$((have_inst+1))
         fi
@@ -5654,7 +5892,7 @@ do_repos() {
             if [ -n "$PKG_NAME" ]; then
                 # validate shape: must start with `deb` (or deb-src) and carry a
                 # URI + suite — anything else breaks every apt update
-                if ! printf '%s\n' "$PKG_NAME" | grep -qE '^deb(-src)?[[:space:]]+https?://[^[:space:]]+[[:space:]]+[[:alnum:]-]+[[:space:]]+[[:alnum:],-]+'; then
+                if ! grep -qE '^deb(-src)?[[:space:]]+https?://[^[:space:]]+[[:space:]]+[[:alnum:]-]+[[:space:]]+[[:alnum:],-]+' <<< "$PKG_NAME"; then
                     err "That doesn't look like a valid repo line (must match: deb <url> <suite> <components...>)."
                     return
                 fi
@@ -5679,7 +5917,7 @@ do_repos() {
             grep -n "" "$source_file" | head -n 20
             ask_name "Line number to delete" "number"
             if [[ "$PKG_NAME" =~ ^[0-9]+$ ]]; then
-                if ! sed -n "${PKG_NAME}p" "$source_file" | grep -q .; then
+                if ! grep -q . <<< "$(sed -n "${PKG_NAME}p" "$source_file")"; then
                     err "No line $PKG_NAME in $source_file."
                     return
                 fi
@@ -5727,7 +5965,7 @@ do_undo() {
     ask_name "Line number of batch to undo (from grep output)" "number"
     if [[ "$PKG_NAME" =~ ^[0-9]+$ ]]; then
         local entry; entry=$(sed -n "${PKG_NAME}p" "$logfile" 2>/dev/null)
-        if echo "$entry" | grep -q "batch_start"; then
+        if grep -q "batch_start" <<< "$entry"; then
             local op; op=$(echo "$entry" | grep -oE 'batch_start [a-z]+' | awk '{print $2}')
             local pkgs; pkgs=$(echo "$entry" | sed 's/.*batch_start [a-z]* //')
             [ -z "$op" ] && op="install"
@@ -5782,13 +6020,17 @@ do_depgraph() {
         printf '  %s %s\n' "${RED}└─${RESET}" "$line"
     done
     echo "${GREEN}[WHY INSTALLED — manual vs dependency]${RESET}"
-    apt-mark showmanual 2>/dev/null | grep -qx "$PKG_NAME" && echo "  ${GREEN}Manually installed${RESET}" || echo "  ${CYAN}Pulled in as dependency${RESET}"
+    if grep -qx "$PKG_NAME" <<< "$(apt-mark showmanual 2>/dev/null)"; then
+        echo "  ${GREEN}Manually installed${RESET}"
+    else
+        echo "  ${CYAN}Pulled in as dependency${RESET}"
+    fi
 }
 
 # Health / Metrics Dashboard (pkgtui M / pactool stats style)
 do_health() {
     say "═══ SYSTEM HEALTH DASHBOARD ═══"
-    local total installed upgradable auto_orphan
+    local installed upgradable auto_orphan raw_known upd_known orph_known
     if ! out=$(dpkg-query -W 2>/dev/null); then
         raw_known=0; installed=0
     else
@@ -5943,7 +6185,9 @@ Environment:
 Interactive extras (inside the app):
   Settings → Command palette      filter all commands with fzf
   Install / Uninstall             fzf multi-select picker with live
-                                  package previews (ESC to type a name)
+                                  package previews (ESC cancels)
+  Search packages                 apt-cache search by name or
+                                  description, then install a match
   Settings → Icons                nerd-font glyphs or emoji
 
 Docs: https://github.com/Mark44928/Easy-Termux-Package-Manager
@@ -5985,9 +6229,20 @@ USAGE
         ;;
     search)
         [ -n "${2:-}" ] || { printf 'usage: pkg-manager --search <term>\n' >&2; exit 2; }
+        case "$2" in
+            -*) printf 'invalid search term: %s\n' "$2" >&2; printf "try 'pkg-manager --help'\n" >&2; exit 2 ;;
+        esac
         if command -v apt-cache >/dev/null 2>&1; then
-            apt-cache search --names-only -- "$2" | head -40
-            exit 0
+            local_search_out=$(pkg_search_results "$2")
+            local_search_rc=$?
+            [ "$local_search_rc" -eq 0 ] || { printf 'Search failed (apt-cache error). Run Upgrade center to refresh the lists, then retry.\n' >&2; exit 1; }
+            if [ -n "$local_search_out" ]; then
+                printf '%s\n' "$local_search_out"
+                exit 0
+            fi
+            printf 'No packages match: %s\n' "$2" >&2
+            printf 'Try a shorter term, or run Upgrade center to refresh the lists.\n' >&2
+            exit 1
         fi
         printf 'apt-cache is not available — install it with: pkg install apt\n' >&2
         exit 1
@@ -6142,6 +6397,7 @@ while true; do
     choice=$(main_menu)
     case "$choice" in
         "$OPTION_INSTALL")    do_install ;;
+        "$OPTION_SEARCH")     do_search ;;
         "$OPTION_UNINSTALL")  do_uninstall ;;
         "$OPTION_LIST")       do_list ;;
         "$OPTION_REINSTALL")  do_reinstall ;;

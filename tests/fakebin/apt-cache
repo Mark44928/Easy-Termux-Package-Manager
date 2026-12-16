@@ -2,6 +2,9 @@
 # fake apt-cache
 sub="$1"
 shift
+# the app calls `apt-cache <sub> -- <term>` in places (search, show);
+# strip the end-of-options marker so subcommands see the real operand
+[ "${1:-}" = "--" ] && shift
 pkg="$1"
 
 case "$sub" in
@@ -14,6 +17,7 @@ case "$sub" in
         echo "Version: 3.12"
         echo "Size: 102400"
         echo "Installed-Size: 2048"
+        echo "Description: $pkg - a fake package for the test suite"
         exit 0
         ;;
     depends)
@@ -68,14 +72,33 @@ case "$sub" in
         exit 0
         ;;
     search)
-        # install candidates must NOT be in the fake dpkg installed set
-        # (python3/git are installed there, so they no longer belong in the
-        # install list — installed packages are filtered out now).
+        # Tiny fake index. The app calls this two ways: `apt-cache search --
+        # <term>` (do_search, mark-satisfies) and the catch-all
+        # `apt-cache search ".*"` (refresh_fzf_cache) — ".*" must list
+        # everything, terms filter (glob-style, like the old fake). Install
+        # candidates stay out of the fake dpkg installed set where it
+        # matters: git is installed there, so the install-list cache
+        # filters it out of the picker. (The leading `--` is already
+        # stripped at the top of this stub.)
+        if [ "$pkg" = ".*" ]; then
+            echo "figlet - display large characters made of ordinary screen characters"
+            echo "bat - a cat clone with wings"
+            echo "python-tool - extra python tooling"
+            echo "git - the stupid content tracker"
+            exit 0
+        fi
         case "$pkg" in
             *python*) echo "python-tool - extra python tooling" ;;
         esac
-        echo "figlet - display large characters made of ordinary screen characters"
-        echo "bat - a cat clone with wings"
+        case "$pkg" in
+            *figlet*) echo "figlet - display large characters made of ordinary screen characters" ;;
+        esac
+        case "$pkg" in
+            *bat*)    echo "bat - a cat clone with wings" ;;
+        esac
+        case "$pkg" in
+            *git*)    echo "git - the stupid content tracker" ;;
+        esac
         exit 0
         ;;
     *)

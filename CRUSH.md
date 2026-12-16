@@ -7,7 +7,7 @@
 | Target | What |
 |--------|------|
 | `make run` | Launch app (text mode: `NO_FZF=1 make run`) |
-| `make test` | **Full** suite — 194 tests, **~6 min**. NOT a routine check: see [Verification workflow](#verification-workflow--read-first) |
+| `make test` | **Full** suite — 211 tests, **~6 min**. NOT a routine check: see [Verification workflow](#verification-workflow--read-first) |
 | `make lint` | `bash -n` + `shellcheck --severity=style` (0 findings; SC2015/SC2119/SC2120 excluded) |
 | `make check` | lint **+ full suite** — only at the end of a cross-cutting change |
 | `make install` / `make uninstall` | Via `install.sh` / `rm $PREFIX/bin/pkg-manager` |
@@ -19,7 +19,7 @@ bash manager.sh                # run the app
 make lint                      # after every edit — seconds, not minutes
 ```
 
-Tests use `tests/fakebin/` stubs for `apt`/`pkg`/`dpkg`/`dpkg-query`/`apt-cache`/`apt-mark`/`fzf`/`curl`/`python3` — no real Termux or package changes. 192 scenario tests; `tests/tmp/` is gitignored. fzf answers come from `FZF_QUEUE` (plain lines, `MULTI:` prefix splits into several selections; fake aborts with exit 1 when empty = ESC → typed fallback).
+Tests use `tests/fakebin/` stubs for `apt`/`pkg`/`dpkg`/`dpkg-query`/`apt-cache`/`apt-mark`/`fzf`/`curl`/`python3` — no real Termux or package changes. 211 scenario tests; `tests/tmp/` is gitignored. fzf answers come from `FZF_QUEUE` (plain lines, `MULTI:` prefix splits into several selections; fake aborts with exit 1 when empty = ESC → typed fallback).
 
 ## Hard Rules
 
@@ -48,7 +48,7 @@ Tests use `tests/fakebin/` stubs for `apt`/`pkg`/`dpkg`/`dpkg-query`/`apt-cache`
 
 - **Config precedence:** env overrides → config file → hardcoded defaults (`manager.sh:18-28` (defaults), `94-142` (load_config)), all validated via case statements. Config keys: `MGR THEME CONFIRM LOG_ENABLED ICONS QUIET LOCK STARTUP_CHECK FAVS_PINNED RECYCLE FZF_ENABLED`.
 - **Confirmation (3-layer):** `CONFIRM=1` (normal) → `QUIET=1` (skip all) → `LOCK=1` (force even if QUIET). `confirm_danger()` checks LOCK first.
-- **Main loop** (`manager.sh:5226+`): clears the screen first when stdout is a tty (`printf '\033[2J\033[H'` — piped runs stay clean for tests/scripts), then `while true`; first iteration runs `do_maintenance` if `STARTUP_CHECK=1`; `banner_refresh` per iteration (caches the `BANNER_BLOCK` text, so the dpkg-query behind the status strip runs once, not once per picker), prints the banner only when `have_fzf` is false; `pause` after each action. Pinned favorites dispatched via `*"Pinned:"*` glob. Menu items 1–57 (Settings last, at 57) + pinned at 58+; the theme hub is the ONE theme row in Settings (`do_theme`, pick/preview/export/restore) — it is not in the main menu.
+- **Main loop** (`manager.sh:5226+`): clears the screen first when stdout is a tty (`printf '\033[2J\033[H'` — piped runs stay clean for tests/scripts), then `while true`; first iteration runs `do_maintenance` if `STARTUP_CHECK=1`; `banner_refresh` per iteration (caches the `BANNER_BLOCK` text, so the dpkg-query behind the status strip runs once, not once per picker), prints the banner only when `have_fzf` is false; `pause` after each action. Pinned favorites dispatched via `*"Pinned:"*` glob. Menu items 1–58 (Settings last, at 58) + pinned at 59+; the theme hub is the ONE theme row in Settings (`do_theme`, pick/preview/export/restore) — it is not in the main menu.
 - **`run_multi_op()`** (`manager.sh:1134`): batch fast path (single `apt install/remove -y`), falls back to per-package retry on failure. `RECYCLE=1` + remove → `archive_pkg()` first.
 - **Logging:** `log()` successes only, `log_err()` failures (`manager.sh:878-887`, both to `~/.pkg-manager.log`). Undo reads log via `grep`.
 - **Text-mode lists share one style:** every numbered list goes through `list_numbered <extra_rows> <item>...`, which right-aligns the number column to the total row count (`9 rows -> "1)"`, `12 rows -> " 1)"`) and leaves the width in `LIST_NUM_W` for the trailing Exit row. Every selection prompt is `❯ ` (the same glyph as the fzf prompt) — `ask_name` prefixes it too, so the whole app asks questions the same way. Confirmations keep their `… [y/N]` form. The main menu uses the same style as the submenus (`0) Exit` stays row 0).
@@ -143,7 +143,7 @@ Tests use `tests/fakebin/` stubs for `apt`/`pkg`/`dpkg`/`dpkg-query`/`apt-cache`
 ## Gotchas
 
  - Banner art is gzip-compressed, base64 in `BANNER_B64` (`manager.sh:390`). Re-compress after editing.
- - **Never reuse an `OPTION_*` variable name** — a shadowed assignment once made two menu rows render identically and left `do_depgraph()` unreachable (bash `case` takes the first match). The `menu_unique` test asserts 58 unique menu rows (57 options + Exit), so CI catches a repeat instantly.
+ - **Never reuse an `OPTION_*` variable name** — a shadowed assignment once made two menu rows render identically and left `do_depgraph()` unreachable (bash `case` takes the first match). The `menu_unique` test asserts 59 unique menu rows (58 options + Exit), so CI catches a repeat instantly.
 - `install.sh` uses atomic writes (`.tmp` → `mv`) — never overwrite in place.
 - `set -o pipefail` active — pipelines fail on first error.
 - `log()` records successes only; `log_err()` for failures.
@@ -270,7 +270,7 @@ FZF_QUEUE="$h/queue" FZF_CALL_LOG="$h/calls" HOME="$h" PREFIX="$h" MGR=apt ICONS
 Cross-cutting changes (shared chokepoints), before declaring work finished, or when a test you
 added is the point: `make test`. Then run `make check` (lint + suite) once at the very end.
 
-The runner has **no per-test filter** — `bash tests/run-tests.sh` always runs all 194 tests.
+The runner has **no per-test filter** — `bash tests/run-tests.sh` always runs all 211 tests.
 
 ## Debugging Workflow
 

@@ -8,8 +8,9 @@ Thanks for improving ETPM. This project is two shell files (`manager.sh`,
 1. **Two-file core stays two files.** No new source files in the repo root;
    room for content lands in `manager.sh` (UI and menu logic) or
    `install.sh` (bootstrap). Text assets (`fonts/`) are the exception.
-2. **Bash + fzf only.** `gum` is optional at runtime — every gum call must
-   degrade gracefully when it is absent (tests cover the fallback paths).
+2. **Bash + fzf only.** `fzf` is optional at runtime — every fzf picker must
+   degrade gracefully to the numbered text lists when it is absent (tests
+   cover both paths).
 3. **Version bump discipline.** Bumping the version means updating every
    place the name appears: the README badges, both ASCII art lines, the menu
    snapshot, the installer banner in `install.sh`, and the fallback string
@@ -27,10 +28,10 @@ Thanks for improving ETPM. This project is two shell files (`manager.sh`,
 ## Getting started
 
 1. Fork and clone; run inside a real Termux session on device.
-2. Try the UI: `bash manager.sh` — first in bare Termux, then with `gum`
-   installed (`pkg install gum`).
+2. Try the UI: `bash manager.sh` — first in bare Termux (numbered text mode),
+   then with `fzf` installed (`pkg install fzf`).
 3. Run the test suite: `bash tests/run-tests.sh` — fakebin stubs for
-   `apt`/`dpkg`/`gum` plus 182 scenario tests. All must pass before a PR.
+   `apt`/`dpkg`/`fzf` plus 211 scenario tests. All must pass before a PR.
 4. Lint if available: `make lint` (or `shellcheck` on changed files; CI runs
    the test suite).
 
@@ -40,9 +41,9 @@ Thanks for improving ETPM. This project is two shell files (`manager.sh`,
 - Menu changes: update the README menu map **and** the menu snapshot in the
   same PR (CI checks them).
 - Commit style: one imperative line (`add cleanup option for pip cache`,
-  `fix gum fallback in update flow`).
+  `fix text-mode fallback in install flow`).
 
 ## Reporting issues
 
-Open an issue with: Termux version (`termux-info`), whether `gum` was
+Open an issue with: Termux version (`termux-info`), whether `fzf` was
 installed, the exact menu path taken, and full terminal output.
