@@ -514,7 +514,7 @@ Made with ❤ for the Termux community — found a bug? [open an issue](https://
 
 ## 🛠 More from Mark44928
 
-Tiny, dependency-free tools from the same family:
+Tiny tools from the same family:
 
 - [Pythonator](https://github.com/Mark44928/Pythonator) — Python rewrite of Plusalator — stdlib-only, `--eval`/`--json`
 - [Solvamath](https://github.com/Mark44928/Solvamath) — terminal math puzzle game — seven puzzle types, daily seed, achievements
@@ -542,4 +542,4 @@ Tiny, dependency-free tools from the same family:
 
 ---
 
-**More projects:** [Mark44928's hub](https://mark44928.github.io/Mark44928/) — a family of dependency-free tools for Termux, Linux, and the terminal.
+**More projects:** [Mark44928's hub](https://mark44928.github.io/Mark44928/) — a family of mostly small tools for Termux, Linux, and the terminal; a few TUIs lean on Textual or FTXUI.
