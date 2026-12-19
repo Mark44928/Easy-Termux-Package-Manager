@@ -14,7 +14,6 @@
 | `make clean` | Delete `tests/tmp/` |
 
 ```bash
-export TMPDIR=/data/data/com.termux/files/usr/tmp
 bash manager.sh                # run the app
 make lint                      # after every edit — seconds, not minutes
 ```
