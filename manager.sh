@@ -14,7 +14,7 @@ set -o pipefail
 [ -v RECYCLE ] && RECYCLE_ENV=$RECYCLE || RECYCLE_ENV=""
 [ -v FZF_ENABLED ] && FZF_ENABLED_ENV=$FZF_ENABLED || FZF_ENABLED_ENV=""
 
-VERSION="5.4.0"
+VERSION="6.0.0"
 MGR="apt"
 THEME="green"
 CONFIRM=1
@@ -581,14 +581,45 @@ run_spinner() {
 # hr — a full-width themed rule; section — a themed sub-header
 hr() {
     local w line
-    w=$(tput cols 2>/dev/null || echo 0)
-    case "$w" in ''|*[!0-9]*) w=0 ;; esac
+    w=$(term_size cols)
     [ "$w" -lt 24 ] && w=60
+    [ "$w" -gt 120 ] && w=120
     line=$(printf '─%.0s' $(seq 1 "$w"))
     printf '%s\n' "$(paint "$DIM" "$line")"
 }
 section() {
-    printf '%s\n' "$(paint "$PINK" "── $1 ──")"
+    local w hdr fill
+    w=$(term_size cols)
+    [ "$w" -lt 24 ] && w=60
+    [ "$w" -gt 120 ] && w=120
+    hdr="── $1 "
+    fill=$((w - ${#hdr}))
+    [ "$fill" -lt 2 ] && fill=2
+    printf '%s%s\n' "$(paint "$PINK" "$hdr")" "$(paint "$DIM" "$(printf '─%.0s' $(seq 1 "$fill"))")"
+}
+# ui_kv <label> <value> — aligned key/value row for dashboards and summaries.
+ui_kv() {
+    printf '  %s %s\n' "$(paint "$DIM" "$(printf '%-14s' "$1")")" "$2"
+}
+# ui_banner_title <text> — bold heading used above full-screen sections.
+ui_heading() {
+    printf '%s\n' "$(paint "$CYAN" "$1")$(paint "$DIM" "  ·  $VERSION")"
+}
+# first_run_welcome — one-time quick tour card (interactive tty only; tests
+# and piped runs never see it). The marker file keeps it to a single showing.
+ui_welcome() {
+    [ -t 1 ] || return 0
+    [ -f "$HOME/.pkg-manager-welcome-v6" ] && return 0
+    printf '\n%s\n' "$(paint "$PINK" "  ╭─ Welcome to pkg-manager v$VERSION ─╮")"
+    say "  Everything is a menu or a fuzzy picker — no commands to memorize."
+    dim "  • Type to filter · Enter selects · ESC backs out · Ctrl-Q quits anywhere"
+    dim "  • Every picker ends with Exit/Back rows, so you never get stuck"
+    dim "  • Themes: Settings → Themes & terminal colors previews and exports palettes"
+    dim "  • Needs fzf for fuzzy mode; text mode works everywhere (NO_FZF=1)"
+    printf '  %s' "$(paint "$DIM" "Press Enter for the menu…")"
+    read -r _ || true
+    : > "$HOME/.pkg-manager-welcome-v6" 2>/dev/null || true
+    clear 2>/dev/null || true
 }
 
 BANNER_B64="H4sIAAAAAAACA12MwQ0AIAgD/0xxG3QhExZxeKX1JYQCVwJAfzHEtK4p2zKYmSXYt1Qx5SNnW7dbGcyjmP6CslLqB14RzXgAFZPjhpUAAAA="
@@ -626,13 +657,18 @@ banner_text() {
         fi
         i=$((i+1))
     done <<< "$art"
-    # status strip: manager · theme · installed count · version
+    # status strip: version · manager · theme · counts — responsive: narrow
+    # terminals drop the favorite count first so the line never wraps.
     n="${1:-}"
     [ -n "$n" ] || n=$(dpkg-query -W 2>/dev/null | wc -l | tr -d ' ')
     favs=0
     if [ -s "$FAVS_FILE" ]; then favs=$(grep -c . "$FAVS_FILE" 2>/dev/null) || favs=0; fi
-    printf '%s\n' \
-        "$(paint "$CYAN" "  pkg-manager v$VERSION")$(paint "$DIM" " · manager: ")$(paint "$GREEN" "$MGR")$(paint "$DIM" " · theme: ")$(paint "$PINK" "$THEME")$(paint "$DIM" " · installed: ")$(paint "$YELLOW" "${n:-?}")$(paint "$DIM" " · favorites: ")$(paint "$YELLOW" "$favs")"
+    local cols strip
+    cols=$(term_size cols)
+    strip="$(paint "$CYAN" "▰ pkg-manager v$VERSION")$(paint "$DIM" "  │  ")$(paint "$DIM" "manager: ")$(paint "$GREEN" "$MGR")$(paint "$DIM" "  │  ")$(paint "$DIM" "theme: ")$(paint "$PINK" "$THEME")"
+    if [ "$cols" -ge 58 ]; then strip+="$(paint "$DIM" "  │  ")$(paint "$DIM" "installed: ")$(paint "$YELLOW" "${n:-?}")"; fi
+    if [ "$cols" -ge 76 ]; then strip+="$(paint "$DIM" "  │  ")$(paint "$DIM" "favorites: ")$(paint "$YELLOW" "$favs")"; fi
+    printf '  %s\n' "$strip"
 }
 
 # BANNER_BLOCK — cached banner text. Refreshed once per menu iteration so
@@ -977,16 +1013,33 @@ main_menu() {
         # (have_fzf() sees the $FZF_BROKEN_FLAG file fzf_select writes).
         have_fzf && return 1
     fi
-    printf '\n' >&2
-        printf '%s\n' "$(paint "$PINK" "  ═══ MAIN MENU ═══")" >&2
+        printf '\n' >&2
+        ui_heading "MAIN MENU" >&2
+        hr >&2
         # Same list style as the submenu pickers: right-aligned numbers, a
         # separator after the number, and the ❯ prompt. Exit stays row 0.
         local _n=${#opts[@]}
-        local w=${#_n}
-        list_numbered 1 "${opts[@]}"
+        local w=${#_n} i=1
+        LIST_NUM_W=$w
+        local o
+        for o in "${opts[@]}"; do
+            case "$i" in
+                1)  printf '  %s\n' "$(paint "$PINK" "▸ PACKAGES & UPDATES")" >&2 ;;
+                8)  printf '  %s\n' "$(paint "$PINK" "▸ INSPECT & REPAIR")" >&2 ;;
+                19) printf '  %s\n' "$(paint "$PINK" "▸ BACKUP & HISTORY")" >&2 ;;
+                25) printf '  %s\n' "$(paint "$PINK" "▸ SYSTEM & TOOLS")" >&2 ;;
+                43) printf '  %s\n' "$(paint "$PINK" "▸ POWER TOOLS & INFO")" >&2 ;;
+                58) printf '  %s\n' "$(paint "$PINK" "▸ PREFERENCES")" >&2 ;;
+                59) printf '  %s\n' "$(paint "$PINK" "▸ PINNED FAVORITES")" >&2 ;;
+            esac
+            num_row "$i" "$o" >&2
+            i=$((i + 1))
+        done
+        hr >&2
         num_row 0 "$OPTION_EXIT" >&2
         printf '%s\n' "$(paint "$DIM" "  ───────────────")" >&2
-        printf '❯ ' >&2
+        [ -t 0 ] && dim '  Type a number and press Enter · 0 exits · blank cancels' >&2
+        printf '%s' "$(paint "$PINK" "❯ ")" >&2
         if ! read -r n; then
             echo "$OPTION_EXIT"
             return
@@ -1101,9 +1154,10 @@ onoff() { [ "$1" = "1" ] && printf 'on' || printf 'off'; }
 
 confirm() {
     if [ "$CONFIRM" = "1" ] && [ "$QUIET" != "1" ]; then
-        printf '%s [y/N]: ' "$1" >&2
+        printf '%s %s %s' "$(paint "$YELLOW" "❯")" "$(paint "$YELLOW" "$1")" "$(paint "$DIM" "[y/N]:")" >&2
+        printf ' ' >&2
         read -r _a
-        [ "${_a,,}" = "y" ]
+        case "${_a,,}" in y|yes) return 0 ;; *) return 1 ;; esac
     else
         return 0
     fi
@@ -1111,9 +1165,10 @@ confirm() {
 
 confirm_danger() {
     if [ "$LOCK" = "1" ]; then
-        printf '%s [y/N]: ' "$1" >&2
+        printf '%s %s %s' "$(paint "$RED" "❯")" "$(paint "$RED" "$1")" "$(paint "$DIM" "[y/N]:")" >&2
+        printf ' ' >&2
         read -r _a
-        [ "${_a,,}" = "y" ]
+        case "${_a,,}" in y|yes) return 0 ;; *) return 1 ;; esac
     else
         confirm "$1"
     fi
@@ -5269,6 +5324,14 @@ do_sysinfo() {
 # What's new in this major version
 do_whatsnew() {
     section "What's new in pkg-manager v$VERSION"
+    say "  NEW in v6.0 — UI & UX Overhaul:"
+    dim "  responsive status strip (drops fields on narrow terminals)"
+    dim "  one-time welcome tour on first interactive launch"
+    dim "  grouped main menu headings: packages · inspect · backup · system ·"
+    dim "    power tools · preferences · pinned favorites"
+    dim "  themed confirm prompts: y/yes accepts, anything else cancels"
+    dim "  titled headers + full-width rules above every text-mode picker"
+    dim "  fzf previews get a titled 'details' pane when supported"
     say "  9 real terminal themes with official truecolor palettes:"
     dim "  dracula · catppuccin · tokyo-night · nord · gruvbox · one-dark ·"
     dim "  solarized · everforest · rosepine (plus the 7 legacy 256-color ones)"
@@ -5513,6 +5576,8 @@ fzf_select() {
         esac
     done
     [ -n "$extra_header" ] && header="$extra_header"
+    # v6 UX: keep the header readable by putting the picker title on its own
+    # emphasised line under the banner (instead of one long header string).
     # The banner travels INSIDE the window, as header lines. Text printed
     # above an fzf window is static: on resize fzf re-anchors its window and
     # the static text above it is wiped for good (fzf cannot repaint it).
@@ -5528,6 +5593,9 @@ fzf_select() {
         args+=(--preview="$FZF_PREVIEW"
                --preview-window="$(fzf_layout)"
                --bind='?:toggle-preview')
+        case "${APP_INIT_CAPS:-}" in
+            *'--preview-label'*) args+=(--preview-label=' details ') ;;
+        esac
         # shellcheck disable=SC2206  # FZF_NTH intentionally holds several flags
         [ -n "$FZF_NTH" ] && args+=($FZF_NTH)
     fi
@@ -5641,6 +5709,7 @@ pick_menu() {
     local pick exit_n app_n
     exit_n=$(( $# + 1 ))
     app_n=$(( $# + 2 ))
+    if [ -t 0 ]; then ui_heading "$header" >&2; hr >&2; fi
     list_numbered 2 "$@"
     num_row "$exit_n" "$OPTION_SUB_EXIT" >&2
     num_row "$app_n" "$OPTION_APP_EXIT" >&2
@@ -5674,6 +5743,7 @@ pick_multi() {
     local tok exit_n app_n _picks
     exit_n=$(( $# + 1 ))
     app_n=$(( $# + 2 ))
+    if [ -t 0 ]; then ui_heading "$header" >&2; hr >&2; fi
     list_numbered 2 "$@"
     num_row "$exit_n" "$OPTION_SUB_EXIT" >&2
     num_row "$app_n" "$OPTION_APP_EXIT" >&2
@@ -5711,6 +5781,7 @@ pick_one() {
     # exit row that pick_menu/pick_multi print.
     n=1
     mapfile -t _items <<< "$list"
+    if [ -t 0 ]; then ui_heading "$header" >&2; hr >&2; fi
     list_numbered 2 "${_items[@]}"
     num_row "$exit_n" "$OPTION_SUB_EXIT" >&2
     num_row "$app_n" "$OPTION_APP_EXIT" >&2
@@ -6384,6 +6455,7 @@ fi
 # Clear the screen before the interactive app starts. tty only: piped runs
 # (scripts, tests) must keep their output clean.
 [ -t 1 ] && printf '\033[2J\033[H'
+ui_welcome
 while true; do
     if [ "$FIRST_LOOP" = "1" ] && [ "$STARTUP_CHECK" = "1" ]; then
         do_maintenance

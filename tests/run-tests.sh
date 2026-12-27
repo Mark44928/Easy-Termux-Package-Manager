@@ -434,7 +434,7 @@ cli() {
     fi
 }
 cli cli_help        "--help"                "Usage:"
-cli cli_version     "--version"             "pkg-manager v5.4.0"
+cli cli_version     "--version"             "pkg-manager v6.0.0"
 cli cli_list_themes "--list-themes"         "Theme preview"
 cli cli_theme       "--theme dracula"       "Theme set to dracula"
 cli cli_export      "--export-theme rosepine" "colors.properties (theme: rosepine)"
@@ -786,7 +786,7 @@ TOTAL=$((TOTAL + 1))
 shome="$PWD/tmp/sub_exit_strip"
 rm -rf "$shome"; mkdir -p "$shome/bin" "$shome/var/cache/apt/archives"
 cat > "$shome/bin/fzf" <<'STUB'
-#!/usr/bin/env bash
+#!/data/data/com.termux/files/usr/bin/env bash
 printf 'git|【 】 git · distributed vcs\n\xe2\xac\x85\xef\xb8\x8f Back to main menu|\xe2\xac\x85\xef\xb8\x8f Back to main menu\n'
 exit 0
 STUB
@@ -835,7 +835,7 @@ cli cli_doctor       "--doctor"               "Health score"
 cli cli_backup       "--backup $PWD/tmp/cli_backup/pkg.txt" "Backed up"
 
 # --- v5.2: nala as a manager, with apt fallback when it is missing ---
-cli cli_mgr_nala_cfg  "--version"     "pkg-manager v5.4.0"
+cli cli_mgr_nala_cfg  "--version"     "pkg-manager v6.0.0"
 TOTAL=$((TOTAL + 1))
 home="$PWD/tmp/nala_fallback"
 rm -rf "$home"; mkdir -p "$home/var/cache/apt/archives"
@@ -850,7 +850,7 @@ out=$(HOME="$home" PREFIX="$home" MGR=nala NO_FZF=1 ICONS=emoji TERM=dumb PATH="
       timeout 20 bash "$MANAGER" --version < /dev/null 2>&1)
 # config validation must accept MGR=nala: the app runs (prints version) rather
 # than dying, and the fallback keeps every apt call working.
-if printf '%s\n' "$out" | grep -q "pkg-manager v5.4.0"; then
+if printf '%s\n' "$out" | grep -q "pkg-manager v6.0.0"; then
     PASS=$((PASS + 1))
 else
     FAIL=$((FAIL + 1)); FAILED+=("nala_fallback:$out")

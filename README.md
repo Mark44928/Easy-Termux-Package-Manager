@@ -1,7 +1,7 @@
 > Maintained with an `AGENTS.md` review workflow and an automated package-manager test suite.
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Easy%20Termux%20Pkg%20Manager-v5.4.0-000000?logo=termux" alt="Version">
+  <img src="https://img.shields.io/badge/Easy%20Termux%20Pkg%20Manager-v6.0.0-000000?logo=termux" alt="Version">
   <img src="https://img.shields.io/badge/platform-Termux-4EAA25?logo=terminal" alt="Platform">
   <img src="https://img.shields.io/badge/tests-211%20passing-brightgreen" alt="Tests">
   <a href="https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/ci.yml"><img src="https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -90,6 +90,7 @@ The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install
 | 🖥 **New 5.1** | **Scriptable CLI**: `--check-updates` lists upgradable packages, `--quiet` prints just the count (for cron/status lines), `--doctor` runs the full system audit and exits — no menu needed | CLI |
 | 🧰 **New 5.2** | **live package-info preview panes** in the install/uninstall pickers, a **not-installed-only** install list, uninstall's own finder, a **pre-flight batch preview** (aligned version column, installed-size total, already-present and not-found flags), a **banner that never hides** (it travels inside the picker as its header, so a terminal resize cannot wipe it), and a **text-mode fallback with an explanation** if fzf ever fails | 1, 3, all pickers |
 | 🆕 **New 5.3/5.3.1** | the **screen clears** at startup · a **ghost hint** in every picker's input line (with live package counts where they matter) · the menu **list shows the bare action label** while the **preview panel** carries the description, **what the action actually runs** (`apt install …`, `apt purge …`, `dpkg -L …`) and its row number · picker rows **never scroll sideways**: overflow is capped to the pane and fzf itself gets `--no-hscroll --ellipsis=…`, so every row stays anchored at its start (name always readable) instead of showing a `···`-wrapped middle slice · **polished pickers**: whole-row highlight, a slim scrollbar, ranking that prefers matches on the *name* over the description, and **Ctrl-Y copies the highlighted package name** · **one list style everywhere**: text mode uses the same right-aligned `N)` numbering and `❯` prompt in the main menu and every submenu · every submenu picker ends with **⬅ Back to main menu** and **🚪 Exit pkg-manager** rows (selecting packages and then Back still installs them), and **Ctrl-Q** quits from any picker | 1, 3, all pickers |
+| 🎨 **New 6.0 — UI & UX Overhaul** | responsive status strip (drops fields on narrow terminals) · one-time welcome tour on first interactive launch · grouped main menu with section headings · themed confirm prompts (y/yes accepts) · titled headers + full-width rules above text-mode pickers · fzf previews get a titled details pane · aligned key/value dashboards | all views |
 | 🔎 **New 5.4** | **Search packages** (menu row 2): `apt-cache search` by name **or** description → pick a match (fzf or numbered) → an **info brief** (installed/candidate state, download size, description) → the normal confirm before `apt install`; already-installed hits are **marked**; the text-mode install path shows the same brief before apt runs, so nothing is installed blind · `--search` CLI with distinct exit codes (0 hits / 1 no-match / 2 bad usage) · friendlier apt error hints | 2, all pickers |
 | 🔍 **fzf integration** | fzf is a first-class picker: **every package prompt** (reinstall, purge, hold, info, notes, watch, …) opens as a fuzzy finder with the live info preview (ESC cancels back to the menu), multi-select install/uninstall with a **live package-info preview pane** (dpkg status + size-humanized `apt-cache show`, `bat`-colored), an **info pane on the main menu and command palette** describing every entry, search-result multi-pick, and the text-mode menu — all theme-colored, all with ESC fallback to typing | 1–3, 44 |
 | 📐 **Screen-adaptive** | the banner and status strip ride inside every picker (they are its header), so they survive a terminal resize; pickers still stay below 100% height (fullscreen fzf switches to the alternate screen and hides them), lists entries top-down in natural order, and moves the preview pane to the side on wide/landscape terminals or below on narrow ones | all fzf views |
@@ -113,6 +114,7 @@ The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install
 | 🆕 **New 4.1** | Optional repositories, undo last batch, dependency tree, health dashboard, snapshot/diff hub | 49–53 |
 |  **New 5.0** | Real terminal themes (truecolor + Termux `colors.properties` export), theme preview hub, **fzf-first pickers** (install/uninstall multi-select with previews, palette, text menu), **CLI flags** (`--help --version --theme --list-themes --export-theme --export-all-themes`), essential toolkit, system & network info, what's-new screen | 1–3, 43, 54–58 |
 | 🔎 **New 5.4** | Repository **search** with a pre-install info brief (state · size · description), installed-result markers, hardened `--search` CLI | 2 |
+| 🎨 **New 6.0** | UI & UX overhaul: responsive status strip, welcome tour, grouped main menu, themed confirms, picker headers, fzf details pane, aligned dashboards | all views |
 
 ## 📋 Requirements
 
@@ -178,7 +180,7 @@ pkg-manager      # installed via install.sh / manual method
 
 ```bash
 pkg-manager --help             # full help text
-pkg-manager --version          # v5.4.0
+pkg-manager --version          # v6.0.0
 pkg-manager --list-themes      # palette preview of all 18 built-in + custom themes
 pkg-manager --theme dracula    # set the app theme (writes ~/.pkg-manager.conf)
 pkg-manager --export-theme tokyo
@@ -233,7 +235,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 > **fzf** (installed by default) *is* the UI: type to filter, Enter to run. With neither fzf nor a TTY, just type the number and press Enter.
 
 ```text
-  Easy Termux Package Manager · v5.4.0
+  Easy Termux Package Manager · v6.0.0
 
  1) 📦 Install a package
  2) 🔎 Search packages
@@ -357,7 +359,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | 54 | ⬆ Update pkg-manager | downloads the latest `manager.sh` from GitHub, syntax-checks it (`bash -n`), then atomically replaces the running copy |
 | 55 |  Essential toolkit | one-tap bundles: Core (git, curl, wget, nano, termux-tools) · Dev (python, nodejs, jq) · Net (openssh, rsync, nmap) · Power (htop, ripgrep, fd, tree, bat) · Media (ffmpeg, mpv, yt-dlp) · Themes (starship, micro, neovim, lazygit) · or everything |
 | 56 | 🌐 System & network info | read-only dashboard: kernel, CPU, RAM, disk, Termux version, batteries via `termux-battery-status`, public IP via curl |
-| 57 |  What's new in v5.4.0 | the changelog screen for this release |
+| 57 |  What's new in v6.0.0 | the changelog screen for this release |
 
 > Self-update replaces the script you are currently running (repo copy or `$PREFIX/bin/pkg-manager`) and asks first — restart the app to use the new version.
 
@@ -503,7 +505,7 @@ Distributed under the [MIT License](LICENSE).
 /_____/ /_/ /_/   /_/  /_/
 ```
 
-**Easy Termux Package Manager** · v5.4.0 · MIT
+**Easy Termux Package Manager** · v6.0.0 · MIT
 
 Made with ❤ for the Termux community — found a bug? [open an issue](https://github.com/Mark44928/Easy-Termux-Package-Manager/issues), have an idea? ship a PR.
 

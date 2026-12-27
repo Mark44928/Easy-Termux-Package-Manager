@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/data/data/com.termux/files/usr/bin/env bash
 # fake apt
 
 # the real apt prints this nag on stderr for every scripted run — the app
