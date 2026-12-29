@@ -1,20 +1,20 @@
 # Contributing to Easy Termux Package Manager
 
 Thanks for improving ETPM. This project is two shell files (`manager.sh`,
-`install.sh`) plus docs — size and self-containment are features, not bugs.
+`install.sh`) plus docs. Keeping it small and self-contained matters.
 
 ## Hard rules
 
 1. **Two-file core stays two files.** No new source files in the repo root;
    room for content lands in `manager.sh` (UI and menu logic) or
    `install.sh` (bootstrap). Text assets (`fonts/`) are the exception.
-2. **Bash + fzf only.** `fzf` is optional at runtime — every fzf picker must
-   degrade gracefully to the numbered text lists when it is absent (tests
-   cover both paths).
+2. **Bash + fzf only.** `fzf` is optional at runtime; every fzf picker must
+   degrade to the numbered text lists when it is absent (tests cover both
+   paths).
 3. **Version bump discipline.** Bumping the version means updating every
    place the name appears: the README badges, both ASCII art lines, the menu
    snapshot, the installer banner in `install.sh`, and the fallback string
-   in `manager.sh` — then regenerate the compressed banner blob.
+   in `manager.sh`. Then regenerate the compressed banner blob.
 4. **Keep docs in sync.**
    - README menu-map tables must match the `OPTION_*` definitions in
      `manager.sh` (icons are swapped via the `ICONS` setting).
@@ -28,10 +28,10 @@ Thanks for improving ETPM. This project is two shell files (`manager.sh`,
 ## Getting started
 
 1. Fork and clone; run inside a real Termux session on device.
-2. Try the UI: `bash manager.sh` — first in bare Termux (numbered text mode),
+2. Try the UI: `bash manager.sh`, first in bare Termux (numbered text mode),
    then with `fzf` installed (`pkg install fzf`).
-3. Run the test suite: `bash tests/run-tests.sh` — fakebin stubs for
-   `apt`/`dpkg`/`fzf` plus 211 scenario tests. All must pass before a PR.
+3. Run the test suite: `bash tests/run-tests.sh`. It uses fakebin stubs for
+   `apt`/`dpkg`/`fzf` and runs 211 scenario tests. All must pass before a PR.
 4. Lint if available: `make lint` (or `shellcheck` on changed files; CI runs
    the test suite).
 

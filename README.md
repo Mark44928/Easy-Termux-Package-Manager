@@ -19,15 +19,13 @@
 [![Pages](https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/pages.yml/badge.svg)](https://github.com/Mark44928/Easy-Termux-Package-Manager/actions/workflows/pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-Install, remove, inspect, back up, and repair packages on Termux — without memorizing `apt` or `pkg` syntax.
+Install, remove, inspect, back up and repair packages on Termux.
 
-`apt` or `pkg` for Newbies.
+An interactive package manager for [Termux](https://termux.dev) in a single Bash script, for people who would rather not memorize `apt` or `pkg` syntax. You type to filter the menu; the script builds and runs the commands.
 
-An **fzf-powered, interactive package manager** for [Termux](https://termux.dev) wrapped in one Bash script. Fuzzy-filter through a gorgeous menu, and let the script handle all the scary apt/pkg syntax for you.
+<img src="docs/menu.png" width="720" alt="ETPM main menu with figlet banner, fzf preview panel, 58 actions + Exit"/>
 
-<img src="docs/menu.png" width="720" alt="ETPM main menu — figlet banner, fzf preview panel, 58 actions + Exit"/>
-
-> The banner art is stored gzip-compressed in one line of `manager.sh` and decompressed at runtime — always pixel-accurate, never hand-drawn.
+> The banner art is stored gzip-compressed in one line of `manager.sh` and decompressed at runtime.
 
 <!-- screenshots -->
 
@@ -37,7 +35,7 @@ An **fzf-powered, interactive package manager** for [Termux](https://termux.dev)
 
 ## Quick start
 
-> Up and running in **three commands**:
+> Three commands:
 
 ```bash
 pkg install curl -y
@@ -45,9 +43,9 @@ curl -fsSL https://raw.githubusercontent.com/Mark44928/Easy-Termux-Package-Manag
 pkg-manager
 ```
 
-The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install a **Nerd Font** so the menu glyphs render perfectly. That's it — no config, no fuss.
+The installer puts the app at `$PREFIX/bin/pkg-manager` and then offers to install a **Nerd Font**, so the menu glyphs render. There is no config step.
 
-> **Security note:** the one-liner pipes a remote script straight into `bash`. If you prefer to review it first, use **Option 2 — Clone & run**, or download `install.sh`, read it, then run it.
+> **Security note:** the one-liner pipes a remote script straight into `bash`. If you prefer to review it first, use Option 2 below, or download `install.sh`, read it, then run it.
 
 ---
 
@@ -73,26 +71,26 @@ The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install
 
 | | |
 |--|--|
-| 🎛 **58 menu entries** (58 numbered actions + Exit row) | 🔄 **Upgrade center** — refresh → pick → autoremove → clean in one flow |
-| 👁 **Simulate before changing** — dry-run previews (`apt -s`) | 📊 **Package stats & disk** — sizes, per-dir usage, biggest files, cache breakdown |
-| 🗃 **Cache manager** — clean all or outdated `.deb`s, browse | 🌳 **Dependency tools** — recursive tree + orphan finder |
-| 🔍 **Package inspector** — info, deps, reverse deps, files, hold | 🩺 **Maintenance wizard** — on-demand or on-launch health pass |
-| 📚 **Bulk operations** — many at once, or multi-select lists |  **Favorites** — bookmark, pin to menu, reinstall all in one tap |
-| 🗂 **Package groups** — curated bundles + your own saved ones | 📋 **History & log viewer** — filter, charts, errors, **undo** last removal |
-| 🔒 **Quiet mode + safety lock** — skip or force all confirms | 💾 **Backup & restore** — your exact package set |
-| 📤 **Export/import** — plain text or JSON | 🔗 **Deep-dive tools** — deps, reverse deps, sizes, file lists |
-| 📌 **Pin/hold packages** — upgrades never break them | 🩹 **Self-healing** — fix broken dependencies with one tap |
-| ⚙ **Persistent settings** — stored in `~/.pkg-manager.conf` | 🎨 **18 themes** (12 truecolor) + custom themes + Nerd Font or emoji icons |
-| 🛟 **Plain-text fallback** — works without `fzf` | 📋 **Timestamped history** of every action |
+| 🎛 **58 menu entries** (58 numbered actions + Exit row) | 🔄 **Upgrade center**: refresh → pick → autoremove → clean in one flow |
+| 👁 **Simulate before changing**: dry-run previews (`apt -s`) | 📊 **Package stats & disk**: sizes, per-dir usage, biggest files, cache breakdown |
+| 🗃 **Cache manager**: clean all or outdated `.deb`s, browse | 🌳 **Dependency tools**: recursive tree + orphan finder |
+| 🔍 **Package inspector**: info, deps, reverse deps, files, hold | 🩺 **Maintenance wizard**: on-demand or on-launch health pass |
+| 📚 **Bulk operations**: many at once, or multi-select lists |  **Favorites**: bookmark, pin to menu, reinstall all in one tap |
+| 🗂 **Package groups**: curated bundles + your own saved ones | 📋 **History & log viewer**: filter, charts, errors, **undo** last removal |
+| 🔒 **Quiet mode + safety lock**: skip or force all confirms | 💾 **Backup & restore**: your exact package set |
+| 📤 **Export/import**: plain text or JSON | 🔗 **Deep-dive tools**: deps, reverse deps, sizes, file lists |
+| 📌 **Pin/hold packages**: upgrades never break them | 🩹 **Self-healing**: fix broken dependencies with one tap |
+| ⚙ **Persistent settings**: stored in `~/.pkg-manager.conf` | 🎨 **18 themes** (12 truecolor) + custom themes + Nerd Font or emoji icons |
+| 🛟 **Plain-text fallback**: works without `fzf` | 📋 **Timestamped history** of every action |
 | 🆕 **New 4.0** | **Recycle bin** (reinstall from `.deb` offline), **system audit** (health score), **mark manual/auto**, **mirror speed test** (all 65 official mirrors), **watchlist**, **history charts** | 44–48 |
 |  **New 5.0** | **12 truecolor themes** (Dracula, Catppuccin, Tokyo Night, Nord, Gruvbox, One Dark, Solarized, Everforest, Rosé Pine, Greenit, Bluney, Yellen) + **theme hub** (preview all, export to `~/.termux/colors.properties`, create/edit custom themes), **essential toolkit** bundles, **system & network dashboard**, themed text mode, banner status strip, **fzf-first pickers** everywhere | 1–3, 43, 55–58 |
-| ⌨ **Consistent ESC** | ESC cancels everywhere — submenus go back a level, the top menu exits with a goodbye, and the package pickers say `Canceled.` and return (no more typed-name detours). If fzf itself ever breaks, the app explains why and finishes the session in numbered text mode | all views |
-| 🖥 **New 5.1** | **Scriptable CLI**: `--check-updates` lists upgradable packages, `--quiet` prints just the count (for cron/status lines), `--doctor` runs the full system audit and exits — no menu needed | CLI |
+| ⌨ **Consistent ESC** | ESC cancels everywhere: submenus go back a level, the top menu exits with a goodbye, and the package pickers say `Canceled.` and return (no more typed-name detours). If fzf itself ever breaks, the app explains why and finishes the session in numbered text mode | all views |
+| 🖥 **New 5.1** | **Scriptable CLI**: `--check-updates` lists upgradable packages, `--quiet` prints just the count (for cron/status lines), `--doctor` runs the full system audit and exits without opening a menu | CLI |
 | 🧰 **New 5.2** | **live package-info preview panes** in the install/uninstall pickers, a **not-installed-only** install list, uninstall's own finder, a **pre-flight batch preview** (aligned version column, installed-size total, already-present and not-found flags), a **banner that never hides** (it travels inside the picker as its header, so a terminal resize cannot wipe it), and a **text-mode fallback with an explanation** if fzf ever fails | 1, 3, all pickers |
 | 🆕 **New 5.3/5.3.1** | the **screen clears** at startup · a **ghost hint** in every picker's input line (with live package counts where they matter) · the menu **list shows the bare action label** while the **preview panel** carries the description, **what the action actually runs** (`apt install …`, `apt purge …`, `dpkg -L …`) and its row number · picker rows **never scroll sideways**: overflow is capped to the pane and fzf itself gets `--no-hscroll --ellipsis=…`, so every row stays anchored at its start (name always readable) instead of showing a `···`-wrapped middle slice · **polished pickers**: whole-row highlight, a slim scrollbar, ranking that prefers matches on the *name* over the description, and **Ctrl-Y copies the highlighted package name** · **one list style everywhere**: text mode uses the same right-aligned `N)` numbering and `❯` prompt in the main menu and every submenu · every submenu picker ends with **⬅ Back to main menu** and **🚪 Exit pkg-manager** rows (selecting packages and then Back still installs them), and **Ctrl-Q** quits from any picker | 1, 3, all pickers |
-| 🎨 **New 6.0 — UI & UX Overhaul** | responsive status strip (drops fields on narrow terminals) · one-time welcome tour on first interactive launch · grouped main menu with section headings · themed confirm prompts (y/yes accepts) · titled headers + full-width rules above text-mode pickers · fzf previews get a titled details pane · aligned key/value dashboards | all views |
+| 🎨 **New 6.0: UI & UX overhaul** | responsive status strip (drops fields on narrow terminals) · one-time welcome tour on first interactive launch · grouped main menu with section headings · themed confirm prompts (y/yes accepts) · titled headers + full-width rules above text-mode pickers · fzf previews get a titled details pane · aligned key/value dashboards | all views |
 | 🔎 **New 5.4** | **Search packages** (menu row 2): `apt-cache search` by name **or** description → pick a match (fzf or numbered) → an **info brief** (installed/candidate state, download size, description) → the normal confirm before `apt install`; already-installed hits are **marked**; the text-mode install path shows the same brief before apt runs, so nothing is installed blind · `--search` CLI with distinct exit codes (0 hits / 1 no-match / 2 bad usage) · friendlier apt error hints | 2, all pickers |
-| 🔍 **fzf integration** | fzf is a first-class picker: **every package prompt** (reinstall, purge, hold, info, notes, watch, …) opens as a fuzzy finder with the live info preview (ESC cancels back to the menu), multi-select install/uninstall with a **live package-info preview pane** (dpkg status + size-humanized `apt-cache show`, `bat`-colored), an **info pane on the main menu and command palette** describing every entry, search-result multi-pick, and the text-mode menu — all theme-colored, all with ESC fallback to typing | 1–3, 44 |
+| 🔍 **fzf integration** | fzf is a first-class picker: **every package prompt** (reinstall, purge, hold, info, notes, watch, …) opens as a fuzzy finder with the live info preview (ESC cancels back to the menu), multi-select install/uninstall with a **live package-info preview pane** (dpkg status + size-humanized `apt-cache show`, `bat`-colored), an **info pane on the main menu and command palette** describing every entry, search-result multi-pick, and the text-mode menu, all theme-colored and all with ESC fallback to typing | 1–3, 44 |
 | 📐 **Screen-adaptive** | the banner and status strip ride inside every picker (they are its header), so they survive a terminal resize; pickers still stay below 100% height (fullscreen fzf switches to the alternate screen and hides them), lists entries top-down in natural order, and moves the preview pane to the side on wide/landscape terminals or below on narrow ones | all fzf views |
 | 🧹 **Clean install picker** | only packages you have **not** installed are offered (no more scrolling past 500 installed names); uninstall gets its own finder with installed-only rows and a removal-flavoured preview | 1, 3 |
 
@@ -118,23 +116,23 @@ The installer drops the app at `$PREFIX/bin/pkg-manager`, then offers to install
 
 ## 📋 Requirements
 
-- [Termux](https://termux.dev) — F-Droid or the [GitHub builds](https://github.com/termux/termux-app/releases) (Google Play builds are deprecated)
-- `bash` — preinstalled
-- `apt` / `dpkg` — preinstalled
-- `curl` — needed for the one-liner / manual install (install with `pkg install curl -y`)
-- [`fzf`](https://github.com/junegunn/fzf) — **optional UI**: fuzzy menu, multi-select install/uninstall with previews, palette, and every submenu. `install.sh` never installs it; the app works in text mode without it. Disable with `FZF_ENABLED=0` (falls back to the numbered text lists).
-- **Nerd Font** — **CaskaydiaCove** (recommended) or **FiraCode** (alternative), both bundled in this repo (`fonts/`); the installer lets you pick and installs it safely (atomic temp-file + rename, then `termux-reload-settings`). Without one, switch to emoji icons from **Settings → Icons**.
+- [Termux](https://termux.dev): F-Droid or the [GitHub builds](https://github.com/termux/termux-app/releases) (Google Play builds are deprecated)
+- `bash`: preinstalled
+- `apt` / `dpkg`: preinstalled
+- `curl`: needed for the one-liner / manual install (install with `pkg install curl -y`)
+- [`fzf`](https://github.com/junegunn/fzf): **optional UI** for the fuzzy menu, multi-select install/uninstall with previews, palette and every submenu. `install.sh` never installs it; the app works in text mode without it. Disable with `FZF_ENABLED=0` (falls back to the numbered text lists).
+- **Nerd Font**: **CaskaydiaCove** (recommended) or **FiraCode** (alternative), both bundled in this repo (`fonts/`); the installer lets you pick and installs it safely (atomic temp-file + rename, then `termux-reload-settings`). Without one, switch to emoji icons from **Settings → Icons**.
 
 ## 🛠 Installation
 
-### Option 1 — One-liner (recommended)
+### Option 1: One-liner (recommended)
 
 ```bash
 pkg install curl -y
 curl -fsSL https://raw.githubusercontent.com/Mark44928/Easy-Termux-Package-Manager/master/install.sh | bash
 ```
 
-This installs **fzf** (if missing), downloads the manager to the global **`$PREFIX/bin/pkg-manager`** (`/data/data/com.termux/files/usr/bin` in Termux), syntax-checks it, and asks which **Nerd Font** to install: **CaskaydiaCove** (recommended) or **FiraCode**. The font is written to a temp file and atomically renamed to `~/.termux/font.ttf` (never overwritten in place — that can crash the renderer), then settings are reloaded. From then on, just type `pkg-manager` to launch it. (When run through the pipe, the installer skips auto-launching — run `pkg-manager` yourself. To pick the font non-interactively, set `FONT=1`, `FONT=2`, or `FONT=skip`.)
+This installs **fzf** (if missing), downloads the manager to the global **`$PREFIX/bin/pkg-manager`** (`/data/data/com.termux/files/usr/bin` in Termux), syntax-checks it, and asks which **Nerd Font** to install: **CaskaydiaCove** (recommended) or **FiraCode**. The font is written to a temp file and atomically renamed to `~/.termux/font.ttf` (overwriting it in place can crash the renderer), then settings are reloaded. From then on, `pkg-manager` launches it. When run through the pipe, the installer skips the auto-launch, so run `pkg-manager` yourself. To pick the font non-interactively, set `FONT=1`, `FONT=2`, or `FONT=skip`.
 
 Handy flags for scripted installs:
 
@@ -142,12 +140,12 @@ Handy flags for scripted installs:
 bash install.sh --yes                      # no prompts, don't launch the app
 bash install.sh --theme dracula            # also write the terminal palette:
                                            #   ~/.termux/colors.properties
-bash install.sh --yes --theme catppuccin   # both — for dotfiles / cron setups
+bash install.sh --yes --theme catppuccin   # both, for dotfiles / cron setups
 ```
 
 > `--theme` accepts the truecolor themes only (`pkg-manager --list-themes` shows them all). The previous `colors.properties` is kept as `colors.properties.pkg-manager.bak`; remove it or use **Settings → Themes → Restore** to get your old palette back.
 
-### Option 2 — Clone & run
+### Option 2: Clone & run
 
 ```bash
 pkg install git fzf curl -y
@@ -157,7 +155,7 @@ chmod +x manager.sh
 ./manager.sh
 ```
 
-### Option 3 — Manual
+### Option 3: Manual
 
 ```bash
 pkg install curl -y
@@ -169,7 +167,7 @@ pkg-manager
 
 ## 🎮 Usage
 
-Run it any way you like:
+Launch it from the installed path or straight from the clone:
 
 ```bash
 pkg-manager      # installed via install.sh / manual method
@@ -214,13 +212,13 @@ pkg-manager --backup ~/pkgs.txt # non-interactive package snapshot (new)
 
 ### 🔍 fzf pickers
 
-With **fzf** installed it *is* the UI — themed to match the current color scheme (backgrounds, pointer `➜`, marker `✓`). Toggle **Settings → fzf picker** to disable it (falls back to the numbered text lists).
+With **fzf** installed it *is* the UI, themed to match the current color scheme (backgrounds, pointer `➜`, marker `✓`). Toggle **Settings → fzf picker** to disable it; the numbered text lists take over.
 
 | Where | What you get |
 |-------|--------------|
-| **Text-mode main menu** | no filter — a right-aligned numbered list (1–58, `0` exits); type a number and press Enter |
+| **Text-mode main menu** | no filter; a right-aligned numbered list (1–58, `0` exits). Type a number and press Enter |
 | **Install / Uninstall** (1, 3) | multi-select from the not-yet-installed packages (install) or installed packages (uninstall), with a live `apt-cache show` preview, then a batch preview before apt runs. **ESC** / **Back** returns to the menu |
-| **Search packages** (2) | type a term, fuzzy-pick a match (live info preview), then a one-line **brief** — state · size · description — and the normal confirm; already-installed hits are marked |
+| **Search packages** (2) | type a term, fuzzy-pick a match (live info preview), then a one-line **brief** (state · size · description) and the normal confirm; already-installed hits are marked |
 | **Command palette** (43) | fuzzy-find any of the 58 actions |
 
 ```bash
@@ -247,7 +245,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 
 ### 🧭 Menu map
 
-#### 📦 Core — everyday package actions (1–9)
+#### 📦 Core: everyday package actions (1–9)
 
 | # | Option | What it does |
 |:-:|--------|--------------|
@@ -294,7 +292,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | # | Option | What it does |
 |:-:|--------|--------------|
 | 23 | 🔧 Dependency doctor | check/install `fzf`, `git`, `curl`, `figlet` |
-| 24 | 📋 History & log viewer | view/filter the log (incl. **charts & statistics** — per-day bars, top actions), show errors, undo last removal, clear (undo reads the action log — keep “History log” enabled in Settings) |
+| 24 | 📋 History & log viewer | view/filter the log (incl. **charts & statistics** with per-day bars and top actions), show errors, undo last removal, clear (undo reads the action log, so keep “History log” enabled in Settings) |
 | 25 | 👁  Simulate a change | `apt install -s` / `remove -s` / `upgrade -s` dry-runs |
 
 #### 📊 Insight & upgrades (18, 26–28, 31)
@@ -315,7 +313,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | 30 |  Favorites | add/remove/show, install all, install one, pin to main menu |
 | 33 | 🗂  Package groups | curated bundles (web dev, python dev, media…) + custom groups |
 
-#### 🆕 New in 3.0 — advanced (34–43)
+#### 🆕 New in 3.0: advanced (34–43)
 
 | # | Option | What it does |
 |:-:|--------|--------------|
@@ -330,29 +328,29 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | 42 | 💾 Snapshot / Diff | full device snapshot as tar (`pkg-list.txt` + favs/groups/conf/notes) to `~/pkg-snapshot-*.tar.gz`, then list/diff/restore/delete snapshots in one hub |
 | 43 | 🪄 Command palette | fuzzy-find any of the 58 options with `fzf` |
 
-#### 🆕🆕 New in 4.0 — watch, speed, audit, recycle (44–48)
+#### 🆕🆕 New in 4.0: watch, speed, audit, recycle (44–48)
 
 | # | Option | What it does |
 |:-:|--------|--------------|
 | 44 | 👁 Package watchlist | track packages in `~/.pkg-manager-watch`, compare installed vs candidate versions, `termux-notification` summary when updates appear |
 | 45 | 🌐 Mirror speed test | times candidate mirrors (official + community), shows a ranked table, optionally rewrites the main repo line in `sources.list` (old file kept as `.bak`) and runs `apt update` |
-| 46 | 🛡 System audit | health score from upgrades, orphans, holds, leftover configs, cache weight and free disk — with a findings list |
+| 46 | 🛡 System audit | health score from upgrades, orphans, holds, leftover configs, cache weight and free disk, with a findings list |
 | 47 | ☑ Mark manual / auto | `apt-mark manual/auto`, show manual/auto lists, `apt satisfies` (what provides a virtual package) |
-| 48 | 🗑 Recycle bin | with **Settings → Recycle bin** on, every remove/purge first downloads the `.deb` into `~/pkg-trash/`; restore one or all of them later via `dpkg -i` (+ `apt --fix-broken install`) — no network needed |
+| 48 | 🗑 Recycle bin | with **Settings → Recycle bin** on, every remove/purge first downloads the `.deb` into `~/pkg-trash/`; restore one or all of them later via `dpkg -i` (+ `apt --fix-broken install`); no network needed |
 
 > The mirror test only touches the **main** repo line; `root` and `x11` repos in `sources.list.d/` are never modified.
 
-#### 🆕 New in 4.1 — repos, undo, graph, health, snapshot/diff (49–53)
+#### 🆕 New in 4.1: repos, undo, graph, health, snapshot/diff (49–53)
 
 | # | Option | What it does |
 |:-:|--------|--------------|
 | 49 | 📂 Optional repositories | add/remove `root` and `x11` snippet files under `sources.list.d/` (files are kept as `disabled.bak` before removal), peek the main line |
-| 50 | 📋 Undo last batch | audit-logged replay/reverse of the last install/remove/purge batch — pick the entry to invert |
+| 50 | 📋 Undo last batch | audit-logged replay/reverse of the last install/remove/purge batch; pick the entry to invert |
 | 51 | 🔗 Dependency tree | colored dependency graph for one package: forward `Depends`/`Recommends`/`Suggests` tree, reverse dependents, and whether it was installed manually or pulled in as a dependency |
-| 52 | 🛡 Health dashboard | combined check: upgradables, broken deps, disk headroom, cache weight, stale locks, dpkg state — with repair suggestions |
+| 52 | 🛡 Health dashboard | combined check: upgradables, broken deps, disk headroom, cache weight, stale locks, dpkg state, with repair suggestions |
 | 53 | 💾 Snapshot / Diff | shortcut to the full snapshot hub (same as row 42) |
 
-#### New in 5.0 — self-update, toolkit, dashboards (54–58)
+#### New in 5.0: self-update, toolkit, dashboards (54–58)
 
 | # | Option | What it does |
 |:-:|--------|--------------|
@@ -361,7 +359,7 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 | 56 | 🌐 System & network info | read-only dashboard: kernel, CPU, RAM, disk, Termux version, batteries via `termux-battery-status`, public IP via curl |
 | 57 |  What's new in v6.0.0 | the changelog screen for this release |
 
-> Self-update replaces the script you are currently running (repo copy or `$PREFIX/bin/pkg-manager`) and asks first — restart the app to use the new version.
+> Self-update replaces the script you are currently running (repo copy or `$PREFIX/bin/pkg-manager`) and asks first; restart the app to use the new version.
 
 #### 🚪 Exit & pinned favorites
 
@@ -369,19 +367,19 @@ Disable it entirely with `FZF_ENABLED=0` in `~/.pkg-manager.conf` (or `NO_FZF=1`
 |:-:|--------|--------------|
 | 58 | ⚙  Settings | backend, **Themes & terminal colors** (theme hub: pick / preview / export palette / restore), icons, toggles, quiet mode, safety lock |
 | 59+ | 📍 Pinned: *name* | one-tap install of a pinned favorite (appears when Favorites are pinned) |
-| 0 | 🚪 Exit | — |
+| 0 | 🚪 Exit | leaves the app |
 
-> Labels above use emoji icons; in the app they render as Nerd Font glyphs by default (or emoji if `ICONS=emoji`). Keep the label *text* matching the `OPTION_*` definitions in `manager.sh` — if it changes, update these tables too.
+> Labels above use emoji icons; in the app they render as Nerd Font glyphs by default (or emoji if `ICONS=emoji`). Keep the label *text* matching the `OPTION_*` definitions in `manager.sh`; if a label changes, update these tables too.
 >
 > Commands assume the default `apt` backend; switch to Termux's `pkg` wrapper anytime from **Settings → Package manager**. Note: the inspect & dependency tools (dependencies, sizes, files, owner, hold, purge, fix-broken, stats, cache, dependency tree, orphan finder, maintenance) call `apt`/`dpkg` directly where `pkg` has no equivalent subcommand; plain install/remove/upgrade/clean always respect your chosen backend.
 
 ### 🏁 First run
 
 1. Install (any option above) and run `pkg-manager`
-2. Pick **🔄 Upgrade center** first — refresh lists, upgrade, autoremove, and clean in one flow
+2. Pick **🔄 Upgrade center** first: refresh lists, upgrade, autoremove and clean in one flow
 3. Visit **⚙  Settings** to pick your backend (`apt`/`pkg`), color theme, quiet mode, and safety lock
 4. Optional: **💾 Backup installed packages** so you can restore later
-5. Optional:  **Favorites** the packages you always want around — pin them to the main menu or reinstall them all from any fresh setup
+5. Optional: add the packages you always want to **Favorites**, then pin them to the main menu or reinstall them all on a fresh setup
 
 ### 💾 Backup / restore workflow
 
@@ -395,7 +393,7 @@ tr ' ' '\n' < ~/pkg-backup-*.txt | xargs apt install -y
 
 ### ⚙ Settings & config
 
-Inside **⚙ Settings** (main menu 58, the last numbered row) you get: package manager, **Themes & terminal colors** (the single theme entry — opens the theme hub: pick / preview all / create or edit a custom theme / apply to Termux / export palette / restore), icons, safety confirms, history log, show config file, quiet mode, safety lock, maintenance on launch, recycle bin, **fzf picker** (on/off), and Back.
+Inside **⚙ Settings** (main menu 58, the last numbered row) you get: package manager, **Themes & terminal colors** (the single theme entry, which opens the theme hub: pick / preview all / create or edit a custom theme / apply to Termux / export palette / restore), icons, safety confirms, history log, show config file, quiet mode, safety lock, maintenance on launch, recycle bin, **fzf picker** (on/off), and Back.
 
 Settings are persisted to `~/.pkg-manager.conf`:
 
@@ -421,7 +419,7 @@ FZF_ENABLED=1     # 1 = fzf-first pickers (install/uninstall/palette/menu)
 
 Changes made in **Settings** apply immediately; edits to the file itself apply on the next launch.
 
-> The config is parsed as plain `KEY=VALUE` data (never executed), so a stray line, comment or even a CRLF/Windows-created file is harmless — unknown keys are ignored and invalid values fall back to the defaults above.
+> The config is parsed as plain `KEY=VALUE` data (never executed), so a stray line, comment or even a CRLF/Windows-created file is harmless: unknown keys are ignored and invalid values fall back to the defaults above.
 
 > **Icons:** the default `nerd` set uses Nerd Fonts glyphs and needs a Nerd Font installed in the terminal. If you see empty boxes, switch to `emoji` from **Settings → Icons** (or set `ICONS=emoji` above).
 
@@ -433,7 +431,7 @@ Easy-Termux-Package-Manager/
 ├── install.sh      # installer → global $PREFIX/bin/pkg-manager (uses local manager.sh, else downloads)
 ├── manager.sh      # the entire app (~5k lines, single file)
 ├── Makefile        # dev tasks: run / test / lint / check / install / uninstall / clean
-├── tests/          # automated harness (fakebin stubs + 211 tests) — bash tests/run-tests.sh
+├── tests/          # automated harness (fakebin stubs + 211 tests); run bash tests/run-tests.sh
 ├── LICENSE         # MIT License
 └── README.md       # Docs
 
@@ -458,20 +456,20 @@ rm ~/.pkg-manager.conf ~/.pkg-manager.log   # its settings & history (optional)
 
 ## 🤝 Contributing
 
-Found a bug? Have an idea for another option? Open an [issue](https://github.com/Mark44928/Easy-Termux-Package-Manager/issues) or submit a PR — see also [CONTRIBUTING.md](CONTRIBUTING.md).
+Open an [issue](https://github.com/Mark44928/Easy-Termux-Package-Manager/issues) or submit a PR for bugs and new options; see also [CONTRIBUTING.md](CONTRIBUTING.md).
 
 A few ground rules to keep the docs in sync:
 
 - **Menu labels** in the README menu-map tables must keep the same text as the `OPTION_*` definitions in `manager.sh` (icons are swapped via the `ICONS` setting).
-- **Icons:** new emoji → pick a Nerd Fonts v3 glyph, verify its codepoint against a patched font (all glyphs must exist in `fonts/`), and add it to both branches of `init_icons()` in `manager.sh`. Bash escapes: `$'\uXXXX'` accepts **4** hex digits only — use `$'\U000XXXXX'` (8 digits, zero-padded) for codepoints above U+FFFF, e.g. `md-hand_wave` is `$'\U000F1821'`.
-- **Bumping the version** means updating every place the name appears: the badge, the menu snapshot, the installer banner (`install.sh`), the `VERSION` string in `manager.sh`, and the two README banner blocks. The banner art itself carries no version (the status strip prints it) — regenerate it only when the wordmark changes:
+- **Icons:** new emoji → pick a Nerd Fonts v3 glyph, verify its codepoint against a patched font (all glyphs must exist in `fonts/`), and add it to both branches of `init_icons()` in `manager.sh`. Bash escapes: `$'\uXXXX'` accepts **4** hex digits only; use `$'\U000XXXXX'` (8 digits, zero-padded) for codepoints above U+FFFF, e.g. `md-hand_wave` is `$'\U000F1821'`.
+- **Bumping the version** means updating every place the name appears: the badge, the menu snapshot, the installer banner (`install.sh`), the `VERSION` string in `manager.sh`, and the two README banner blocks. The banner art itself carries no version (the status strip prints it), so regenerate it only when the wordmark changes:
   ```bash
   art=$(figlet -f slant "ETPM" | sed -e :a -e '/^[[:space:]]*$/{$d;N;ba' -e '}')
   b64=$(printf '%s' "$art" | gzip -9 | base64 -w0)
   # then replace BANNER_B64="..." in manager.sh with $b64
   ```
-- Test locally by running `bash manager.sh` in a bare Termux — `fzf` is optional and the script degrades to numbered lists.
-- Run `make lint` (`bash -n` + shellcheck) after every edit — it takes seconds.
+- Test locally by running `bash manager.sh` in a bare Termux; `fzf` is optional and the script degrades to numbered lists.
+- Run `make lint` (`bash -n` + shellcheck) after every edit; it takes seconds.
 - Run the full suite only at the end of a cross-cutting change: `bash tests/run-tests.sh` (fakebin stubs for `apt`/`dpkg`/`fzf` + 211 scenario tests, ~6 min). It has no per-test filter, so don't use it as a routine check.
 
 ### 🛠 Make targets (developers)
@@ -482,7 +480,7 @@ Termux needs `pkg install make shellcheck` once. From the repo root:
 |---------|--------------|
 | `make` / `make help` | list targets |
 | `make run` | launch the app (`NO_FZF=1 make run` for text mode) |
-| `make test` | full 211-test suite (~6 min, fakebin — no real apt) — **run it at the end, not per edit** |
+| `make test` | full 211-test suite (~6 min, fakebin with no real apt); **run it at the end, not per edit** |
 | `make lint` | `bash -n` + `shellcheck --severity=style` on every shell script |
 | `make check` | lint + test |
 | `make install` | run `install.sh` → `$PREFIX/bin/pkg-manager` |
@@ -507,7 +505,7 @@ Distributed under the [MIT License](LICENSE).
 
 **Easy Termux Package Manager** · v6.0.0 · MIT
 
-Made with ❤ for the Termux community — found a bug? [open an issue](https://github.com/Mark44928/Easy-Termux-Package-Manager/issues), have an idea? ship a PR.
+Bugs and ideas go to the [issue tracker](https://github.com/Mark44928/Easy-Termux-Package-Manager/issues).
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)](https://github.com/Mark44928/Easy-Termux-Package-Manager/pulls)
@@ -518,23 +516,23 @@ Made with ❤ for the Termux community — found a bug? [open an issue](https://
 
 Tiny tools from the same family:
 
-- [Pythonator](https://github.com/Mark44928/Pythonator) — Python rewrite of Plusalator — stdlib-only, `--eval`/`--json`
-- [Solvamath](https://github.com/Mark44928/Solvamath) — terminal math puzzle game — seven puzzle types, daily seed, achievements
-- [Bluney](https://github.com/Mark44928/Bluney) — blue-injected theme family — dark + light, single palette.json
-- [Fluffless Prompt](https://github.com/Mark44928/FlufflessPrompt) — quiet Oh My Zsh theme — Git state, exit codes, clock
-- [Weatui](https://github.com/Mark44928/Weatui) — friendly Open-Meteo weather TUI — saved cities, forecasts, no API key
-- [Yellen](https://github.com/Mark44928/Yellen) — golden-yellow theme family — dark + light, single palette.json
-- [Mark44928](https://github.com/Mark44928) — profile and project index
-- [plusafetch](https://github.com/Mark44928/plusafetch) — C++23 fetch for Termux — ~23 ms, zero subprocesses on the default path
-- [Plusalator](https://github.com/Mark44928/Plusalator) — C++17 calculator REPL — Qalculate-flavored, ghost autosuggest, 19 themes
-- [GrubBlastersHTML](https://github.com/Mark44928/GrubBlastersHTML) — Turn-based artillery in one HTML file — 73 weapons, fully destructible terrain
-- [SnakTUI](https://github.com/Mark44928/SnakTUI) — Snake game for the terminal — Textual + Python
-- [NoNameOS](https://github.com/Mark44928/NoNameOS) — OS simulation in a single C++17 file — virtual FS, real shell
-- [Greenit](https://github.com/Mark44928/Greenit) — green-injected theme family — dark + light, single palette.json
-- [CalculaHTML](https://github.com/Mark44928/CalculaHTML) — static HTML calculator — 16 themes + System mode, zero deps
-- [android12-fastfetch](https://github.com/Mark44928/android12-fastfetch) — fastfetch config for Android 12 + native X11 Termux desktops
-- [debloat-android-tv](https://github.com/Mark44928/debloat-android-tv) — ADB debloat for rooted Android 9+ TV sticks & boxes
-- [Android9-audios](https://github.com/Mark44928/Android9-audios) — 217 stock Android 9 system sounds + per-file SHA-256
+- [Pythonator](https://github.com/Mark44928/Pythonator): Python rewrite of Plusalator, stdlib-only, `--eval`/`--json`
+- [Solvamath](https://github.com/Mark44928/Solvamath): terminal math puzzle game, seven puzzle types, daily seed, achievements
+- [Bluney](https://github.com/Mark44928/Bluney): blue-injected theme family, dark + light, single palette.json
+- [Fluffless Prompt](https://github.com/Mark44928/FlufflessPrompt): quiet Oh My Zsh theme, Git state, exit codes, clock
+- [Weatui](https://github.com/Mark44928/Weatui): Open-Meteo weather TUI, saved cities, forecasts, no API key
+- [Yellen](https://github.com/Mark44928/Yellen): golden-yellow theme family, dark + light, single palette.json
+- [Mark44928](https://github.com/Mark44928): profile and project index
+- [plusafetch](https://github.com/Mark44928/plusafetch): C++23 fetch for Termux, ~23 ms, zero subprocesses on the default path
+- [Plusalator](https://github.com/Mark44928/Plusalator): C++17 calculator REPL, Qalculate-flavored, ghost autosuggest, 19 themes
+- [GrubBlastersHTML](https://github.com/Mark44928/GrubBlastersHTML): turn-based artillery in one HTML file, 73 weapons, fully destructible terrain
+- [SnakTUI](https://github.com/Mark44928/SnakTUI): Snake game for the terminal, Textual + Python
+- [NoNameOS](https://github.com/Mark44928/NoNameOS): OS simulation in a single C++17 file, virtual FS, real shell
+- [Greenit](https://github.com/Mark44928/Greenit): green-injected theme family, dark + light, single palette.json
+- [CalculaHTML](https://github.com/Mark44928/CalculaHTML): static HTML calculator, 16 themes + System mode, zero deps
+- [android12-fastfetch](https://github.com/Mark44928/android12-fastfetch): fastfetch config for Android 12 + native X11 Termux desktops
+- [debloat-android-tv](https://github.com/Mark44928/debloat-android-tv): ADB debloat for rooted Android 9+ TV sticks & boxes
+- [Android9-audios](https://github.com/Mark44928/Android9-audios): 217 stock Android 9 system sounds + per-file SHA-256
 
 ---
 
@@ -544,4 +542,4 @@ Tiny tools from the same family:
 
 ---
 
-**More projects:** [Mark44928's hub](https://mark44928.github.io/Mark44928/) — a family of mostly small tools for Termux, Linux, and the terminal; a few TUIs lean on Textual or FTXUI.
+**More projects:** [Mark44928's hub](https://mark44928.github.io/Mark44928/), a family of mostly small tools for Termux, Linux and the terminal; a few TUIs lean on Textual or FTXUI.
