@@ -14,7 +14,7 @@ set -o pipefail
 [ -v RECYCLE ] && RECYCLE_ENV=$RECYCLE || RECYCLE_ENV=""
 [ -v FZF_ENABLED ] && FZF_ENABLED_ENV=$FZF_ENABLED || FZF_ENABLED_ENV=""
 
-VERSION="6.0.0"
+VERSION="7.0.0"
 MGR="apt"
 THEME="green"
 CONFIRM=1
@@ -235,22 +235,29 @@ load_custom_themes
 
 # paint <color> <text...> — wrap text in an ANSI escape for a 256-color number
 # or a #RRGGBB hex value (text mode).
-paint() {
+# colorize <color> <text> — paint into REPLY without a command-substitution
+# fork. num_row runs ~60× per menu render; the old `$(paint "$(printf …)")`
+# call sites forked twice per row and dominated menu start-up time.
+colorize() {
     local c="$1"; shift
     local s="$*" hex
     if [ -n "${NO_COLOR:-}" ]; then
-        printf '%s' "$s"
+        REPLY=$s
         return 0
     fi
     case "$c" in
         \#*)
             hex="${c#\#}"
-            printf '\033[38;2;%d;%d;%dm%s\033[0m' "$((16#${hex:0:2}))" "$((16#${hex:2:2}))" "$((16#${hex:4:2}))" "$s"
+            printf -v REPLY '\033[38;2;%d;%d;%dm%s\033[0m' "$((16#${hex:0:2}))" "$((16#${hex:2:2}))" "$((16#${hex:4:2}))" "$s"
             ;;
         *)
-            printf '\033[38;5;%sm%s\033[0m' "$c" "$s"
+            printf -v REPLY '\033[38;5;%sm%s\033[0m' "$c" "$s"
             ;;
     esac
+}
+paint() {
+    colorize "$@"
+    printf '%s' "$REPLY"
 }
 
 # mix_colors <a> <b> <weight> — interpolate two colors for the banner ramp.
@@ -563,15 +570,22 @@ run_spinner() {
     SPIN_OUT=$(scratch_new) || { "$@"; return $?; }
     printf '%s\n' "$msg" >&2
     if [ -t 2 ] && [ "${NO_SPINNER:-0}" != "1" ]; then
+        local start=$SECONDS
         "$@" >"$SPIN_OUT" 2>&1 &
         local pid=$! spin='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏' i=0
         while kill -0 "$pid" 2>/dev/null; do
-            printf '\b%s' "${spin:i++%10:1}" >&2
+            printf '\r\033[K%s' "$(paint "$DIM" "  ${spin:i++%10:1} working… $((SECONDS - start))s")" >&2
             sleep 0.1
         done
         wait "$pid"; local rc=$?
+        local took=$((SECONDS - start))
         printf '\r\033[K' >&2
         cat "$SPIN_OUT" >&2
+        if [ "$rc" -eq 0 ]; then
+            printf '%s\n' "$(paint "$GREEN" "  ✓ done in ${took}s")" >&2
+        else
+            printf '%s\n' "$(paint "$RED" "  ✗ failed after ${took}s — no changes were hidden, see above")" >&2
+        fi
         return $rc
     fi
     "$@" 2>&1 | tee "$SPIN_OUT" >&2
@@ -579,13 +593,20 @@ run_spinner() {
 }
 
 # hr — a full-width themed rule; section — a themed sub-header
+# _rule_line <n> — build a run of n "─" characters into REPLY (no fork).
+_rule_line() {
+    local blank
+    printf -v blank '%*s' "$1" ''
+    REPLY=${blank// /─}
+}
 hr() {
     local w line
     w=$(term_size cols)
     [ "$w" -lt 24 ] && w=60
     [ "$w" -gt 120 ] && w=120
-    line=$(printf '─%.0s' $(seq 1 "$w"))
-    printf '%s\n' "$(paint "$DIM" "$line")"
+    _rule_line "$w"
+    colorize "$DIM" "$REPLY"
+    printf '%s\n' "$REPLY"
 }
 section() {
     local w hdr fill
@@ -595,30 +616,42 @@ section() {
     hdr="── $1 "
     fill=$((w - ${#hdr}))
     [ "$fill" -lt 2 ] && fill=2
-    printf '%s%s\n' "$(paint "$PINK" "$hdr")" "$(paint "$DIM" "$(printf '─%.0s' $(seq 1 "$fill"))")"
+    _rule_line "$fill"
+    colorize "$DIM" "$REPLY"
+    local rest=$REPLY
+    colorize "$PINK" "$hdr"
+    printf '%s%s\n' "$REPLY" "$rest"
 }
 # ui_kv <label> <value> — aligned key/value row for dashboards and summaries.
 ui_kv() {
-    printf '  %s %s\n' "$(paint "$DIM" "$(printf '%-14s' "$1")")" "$2"
+    local lab
+    printf -v lab '%-14s' "$1"
+    colorize "$DIM" "$lab"
+    printf '  %s %s\n' "$REPLY" "$2"
 }
 # ui_banner_title <text> — bold heading used above full-screen sections.
 ui_heading() {
-    printf '%s\n' "$(paint "$CYAN" "$1")$(paint "$DIM" "  ·  $VERSION")"
+    colorize "$CYAN" "$1"
+    local t=$REPLY
+    colorize "$DIM" "  ·  $VERSION"
+    printf '%s\n' "$t$REPLY"
 }
 # first_run_welcome — one-time quick tour card (interactive tty only; tests
 # and piped runs never see it). The marker file keeps it to a single showing.
 ui_welcome() {
     [ -t 1 ] || return 0
-    [ -f "$HOME/.pkg-manager-welcome-v6" ] && return 0
+    [ -f "$HOME/.pkg-manager-welcome-v7" ] && return 0
     printf '\n%s\n' "$(paint "$PINK" "  ╭─ Welcome to pkg-manager v$VERSION ─╮")"
     say "  Everything is a menu or a fuzzy picker — no commands to memorize."
     dim "  • Type to filter · Enter selects · ESC backs out · Ctrl-Q quits anywhere"
+    dim "  • Text mode: numbers or quick keys — i install · s search · u upgrade ·"
+    dim "    c clean · l list · d doctor · ? whats-new"
     dim "  • Every picker ends with Exit/Back rows, so you never get stuck"
     dim "  • Themes: Settings → Themes & terminal colors previews and exports palettes"
     dim "  • Needs fzf for fuzzy mode; text mode works everywhere (NO_FZF=1)"
     printf '  %s' "$(paint "$DIM" "Press Enter for the menu…")"
     read -r _ || true
-    : > "$HOME/.pkg-manager-welcome-v6" 2>/dev/null || true
+    : > "$HOME/.pkg-manager-welcome-v7" 2>/dev/null || true
     clear 2>/dev/null || true
 }
 
@@ -639,7 +672,7 @@ banner_text() {
     # the last art line flows into the status strip's first (CYAN) value,
     # interpolating between adjacent hues line by line (mix_colors) so real
     # terminal themes get a continuous gradient.
-    local total i=0 line t k frac hue
+    local total i=0 line t k frac hue ar ag ab
     local hues=("$PINK" "$YELLOW" "$GREEN" "$CYAN")
     total=$(printf '%s\n' "$art" | wc -l | tr -d ' ')
     [ "$total" -ge 2 ] || total=2
@@ -651,9 +684,20 @@ banner_text() {
             if [ "$k" -ge 3 ]; then
                 hue="${hues[3]}"
             else
-                hue="$(mix_colors "${hues[$k]}" "${hues[$((k + 1))]}" "$frac")"
+                # Inline the gradient blend (no subshell): a command
+                # substitution here forked once per banner line.
+                local ca="${hues[$k]}" cb="${hues[$((k + 1))]}"
+                if [[ "$ca" == \#* && "$cb" == \#* ]]; then
+                    ar=$(( (16#${ca:1:2} * (100 - frac) + 16#${cb:1:2} * frac) / 100 ))
+                    ag=$(( (16#${ca:3:2} * (100 - frac) + 16#${cb:3:2} * frac) / 100 ))
+                    ab=$(( (16#${ca:5:2} * (100 - frac) + 16#${cb:5:2} * frac) / 100 ))
+                    printf -v hue '#%02x%02x%02x' "$ar" "$ag" "$ab"
+                else
+                    [ "$frac" -ge 50 ] && hue="$cb" || hue="$ca"
+                fi
             fi
-            printf '%s\n' "$(paint "$hue" "$line")"
+            colorize "$hue" "$line"
+            printf '%s\n' "$REPLY"
         fi
         i=$((i+1))
     done <<< "$art"
@@ -665,9 +709,23 @@ banner_text() {
     if [ -s "$FAVS_FILE" ]; then favs=$(grep -c . "$FAVS_FILE" 2>/dev/null) || favs=0; fi
     local cols strip
     cols=$(term_size cols)
-    strip="$(paint "$CYAN" "▰ pkg-manager v$VERSION")$(paint "$DIM" "  │  ")$(paint "$DIM" "manager: ")$(paint "$GREEN" "$MGR")$(paint "$DIM" "  │  ")$(paint "$DIM" "theme: ")$(paint "$PINK" "$THEME")"
-    if [ "$cols" -ge 58 ]; then strip+="$(paint "$DIM" "  │  ")$(paint "$DIM" "installed: ")$(paint "$YELLOW" "${n:-?}")"; fi
-    if [ "$cols" -ge 76 ]; then strip+="$(paint "$DIM" "  │  ")$(paint "$DIM" "favorites: ")$(paint "$YELLOW" "$favs")"; fi
+    colorize "$CYAN" "▰ pkg-manager v$VERSION"; strip=$REPLY
+    colorize "$DIM" "  │  "; strip+=$REPLY
+    colorize "$DIM" "manager: "; strip+=$REPLY
+    colorize "$GREEN" "$MGR"; strip+=$REPLY
+    colorize "$DIM" "  │  "; strip+=$REPLY
+    colorize "$DIM" "theme: "; strip+=$REPLY
+    colorize "$PINK" "$THEME"; strip+=$REPLY
+    if [ "$cols" -ge 58 ]; then
+        colorize "$DIM" "  │  "; strip+=$REPLY
+        colorize "$DIM" "installed: "; strip+=$REPLY
+        colorize "$YELLOW" "${n:-?}"; strip+=$REPLY
+    fi
+    if [ "$cols" -ge 76 ]; then
+        colorize "$DIM" "  │  "; strip+=$REPLY
+        colorize "$DIM" "favorites: "; strip+=$REPLY
+        colorize "$YELLOW" "$favs"; strip+=$REPLY
+    fi
     printf '  %s\n' "$strip"
 }
 
@@ -953,6 +1011,21 @@ build_menu() {
 }
 build_menu
 
+# menu_group_for_row <n> — section label for the main-menu row number so the
+# fzf preview can show which group an action belongs to.
+menu_group_for_row() {
+    case "$1" in
+        1|2|3|4|5|6|7) echo "PACKAGES & UPDATES" ;;
+        8|9|10|11|12|13|14|15|16|17|18) echo "INSPECT & REPAIR" ;;
+        19|20|21|22|23|24) echo "BACKUP & HISTORY" ;;
+        25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42) echo "SYSTEM & TOOLS" ;;
+        43|44|45|46|47|48|49|50|51|52|53|54|55|56|57) echo "POWER TOOLS & INFO" ;;
+        58) echo "PREFERENCES" ;;
+        0) echo "EXIT" ;;
+        *) echo "PINNED FAVORITES" ;;
+    esac
+}
+
 main_menu() {
     local opts=( "${MENU_ITEMS[@]}" )
     local p i
@@ -982,17 +1055,17 @@ main_menu() {
             esac
             [ -n "$d" ] || d="Open this action."
             [ -n "$det" ] || det="menu action"
-            rows+=("$o$us$d$us$i$us$det")
+            rows+=("$o$us$d$us$i$us$det$us$(menu_group_for_row "$i")")
         done
         # Exit is row 0 in text mode. Braces around $us matter: "$us0" would
         # parse as the (undefined) variable us0, not separator + "0".
-        rows+=("$OPTION_EXIT${us}${MENU_DESC[$OPTION_EXIT]}${us}0${us}${MENU_DETAIL[$OPTION_EXIT]}")
+        rows+=("$OPTION_EXIT${us}${MENU_DESC[$OPTION_EXIT]}${us}0${us}${MENU_DETAIL[$OPTION_EXIT]}${us}EXIT")
         # Bold label, dim context. The ESC bytes live INSIDE the single-quoted
         # format string: as unquoted arguments they would be glob-parsed by
         # whatever shell fzf runs the preview with (zsh rejects them outright).
         local e_bold e_dim e_off
         e_bold=$'\033[1m'; e_dim=$'\033[2m'; e_off=$'\033[0m'
-        FZF_PREVIEW="printf '\n  ${e_bold}%s${e_off}\n  ───────────────────────────────\n\n  %s\n\n  ${e_dim}%s${e_off}\n  ${e_dim}row %s${e_off}\n' {1} {2} {4} {3}"
+        FZF_PREVIEW="printf '\n  ${e_bold}%s${e_off}\n  ───────────────────────────────\n\n  %s\n\n  ${e_dim}%s${e_off}\n  ${e_dim}%s · row %s${e_off}\n' {1} {2} {4} {5} {3}"
         FZF_NTH="--delimiter=\x1f --nth=1,2 --with-nth=1"
         FZF_GHOST="type to filter the actions"
         local sel
@@ -1024,26 +1097,37 @@ main_menu() {
         local o
         for o in "${opts[@]}"; do
             case "$i" in
-                1)  printf '  %s\n' "$(paint "$PINK" "▸ PACKAGES & UPDATES")" >&2 ;;
-                8)  printf '  %s\n' "$(paint "$PINK" "▸ INSPECT & REPAIR")" >&2 ;;
-                19) printf '  %s\n' "$(paint "$PINK" "▸ BACKUP & HISTORY")" >&2 ;;
-                25) printf '  %s\n' "$(paint "$PINK" "▸ SYSTEM & TOOLS")" >&2 ;;
-                43) printf '  %s\n' "$(paint "$PINK" "▸ POWER TOOLS & INFO")" >&2 ;;
-                58) printf '  %s\n' "$(paint "$PINK" "▸ PREFERENCES")" >&2 ;;
-                59) printf '  %s\n' "$(paint "$PINK" "▸ PINNED FAVORITES")" >&2 ;;
+                1)  colorize "$PINK" "▸ PACKAGES & UPDATES"; printf '  %s\n' "$REPLY" >&2 ;;
+                8)  colorize "$PINK" "▸ INSPECT & REPAIR"; printf '  %s\n' "$REPLY" >&2 ;;
+                19) colorize "$PINK" "▸ BACKUP & HISTORY"; printf '  %s\n' "$REPLY" >&2 ;;
+                25) colorize "$PINK" "▸ SYSTEM & TOOLS"; printf '  %s\n' "$REPLY" >&2 ;;
+                43) colorize "$PINK" "▸ POWER TOOLS & INFO"; printf '  %s\n' "$REPLY" >&2 ;;
+                58) colorize "$PINK" "▸ PREFERENCES"; printf '  %s\n' "$REPLY" >&2 ;;
+                59) colorize "$PINK" "▸ PINNED FAVORITES"; printf '  %s\n' "$REPLY" >&2 ;;
             esac
             num_row "$i" "$o" >&2
             i=$((i + 1))
         done
         hr >&2
         num_row 0 "$OPTION_EXIT" >&2
-        printf '%s\n' "$(paint "$DIM" "  ───────────────")" >&2
-        [ -t 0 ] && dim '  Type a number and press Enter · 0 exits · blank cancels' >&2
-        printf '%s' "$(paint "$PINK" "❯ ")" >&2
+        colorize "$DIM" "  ───────────────"; printf '%s\n' "$REPLY" >&2
+        [ -t 0 ] && dim '  Type a number + Enter · 0 exits · blank cancels' >&2
+        [ -t 0 ] && dim '  Quick keys: i install · s search · u upgrade · c clean · l list · d doctor · ? whats-new' >&2
+        colorize "$PINK" "❯ "; printf '%s' "$REPLY" >&2
         if ! read -r n; then
             echo "$OPTION_EXIT"
             return
         fi
+        # Quick keys — common actions without hunting for their number.
+        case "$n" in
+            i|I) echo "$OPTION_INSTALL"; return ;;
+            s|S) echo "$OPTION_SEARCH"; return ;;
+            u|U) echo "$OPTION_UPDATE"; return ;;
+            c|C) echo "$OPTION_CLEAN"; return ;;
+            l|L) echo "$OPTION_LIST"; return ;;
+            d|D) echo "$OPTION_DOCTOR"; return ;;
+            '?') echo "$OPTION_WHATSNEW"; return ;;
+        esac
         # length guard: a huge digit string would make the test builtin emit
         # "integer expected" noise; anything past 4 digits is out of range
         if [[ "$n" =~ ^[0-9]+$ ]] && [ "${#n}" -le 4 ]; then
@@ -5324,6 +5408,14 @@ do_sysinfo() {
 # What's new in this major version
 do_whatsnew() {
     section "What's new in pkg-manager v$VERSION"
+    say "  NEW in v7.0 — Flow & feedback overhaul:"
+    dim "  live clock spinner during package operations, with an elapsed-time"
+    dim "    '✓ done in Ns' / '✗ failed after Ns' summary line"
+    dim "  text-mode main menu Quick keys: i install · s search · u upgrade"
+    dim "    · c clean · l list · d doctor · ? whats-new"
+    dim "  fzf action previews now name their menu group"
+    dim "    (row 6 · PACKAGES & UPDATES)"
+    dim "  refreshed welcome tour for 7.0"
     say "  NEW in v6.0 — UI & UX Overhaul:"
     dim "  responsive status strip (drops fields on narrow terminals)"
     dim "  one-time welcome tour on first interactive launch"
@@ -5685,7 +5777,10 @@ fzf_select() {
 # (CYAN), the item text in the terminal's own foreground. Uses the row width
 # list_numbered() computed so the number column stays right-aligned.
 num_row() {
-    printf '%s %s\n' "$(paint "$CYAN" "$(printf "%${LIST_NUM_W}d)" "$1")")" "$2"
+    local numstr
+    printf -v numstr '%*d)' "$LIST_NUM_W" "$1"
+    colorize "$CYAN" "$numstr"
+    printf '%s %s\n' "$REPLY" "$2"
 }
 
 list_numbered() {

@@ -10,13 +10,16 @@ export NO_FZF=1
 export ICONS=emoji
 export TERM="${TERM:-dumb}"
 
-TOTAL=0 PASS=0 FAIL=0
-FAILED=()
-
-run() {
-    local name="$1" feed="$2" marker="$3" mgr="${4:-apt}" filechk="${5:-}"
-    TOTAL=$((TOTAL+1))
-    local home="$PWD/tmp/$name"
+# Worker mode: execute one queued test in its own process. Re-executed by the
+# parallel pool below (`run-tests.sh --worker <jobdir>`).
+if [ "${1:-}" = "--worker" ]; then
+    JOB="$2"
+    WORKER_T0=$SECONDS
+    # shellcheck disable=SC1090
+    . "$JOB/env"
+    name=$(cat "$JOB/name"); marker=$(cat "$JOB/marker"); mgr=$(cat "$JOB/mgr")
+    filechk=$(cat "$JOB/filechk"); mode=$(cat "$JOB/mode")
+    home="$PWD/tmp/$name"
     rm -rf "$home"
     mkdir -p "$home/var/cache/apt/archives"
     touch "$home/var/cache/apt/archives/python3_3.12_arm64.deb"
@@ -24,89 +27,117 @@ run() {
         cp -R "$PWD/seeds/$name/." "$home/"
     fi
     export HOME="$home" PREFIX="$home" MGR="$mgr"
-    local log="$home/run.log"
-    timeout 30 bash "$MANAGER" < "$feed" > "$log" 2>&1; rc=$?
-    local ok=1
-    # A timeout kill (124) or a crash (non-zero) is always a failure.
-    if [ "$rc" -eq 124 ]; then
-        FAIL=$((FAIL+1)); FAILED+=("$name:timeout"); return
+    log="$home/run.log"
+    if [ "$mode" = "cli" ]; then
+        cargs=$(cat "$JOB/fzfqueue")
+        # shellcheck disable=SC2086
+        timeout 30 bash "$MANAGER" $cargs < /dev/null > "$log" 2>&1; rc=$?
+        if [ "$rc" -ne 0 ]; then
+            printf 'FAIL:%s:exit=%s\n' "$name" "$rc" > "$JOB/result"; exit 0
+        fi
+        if grep -Fq "$marker" "$log"; then
+            printf 'PASS\n' > "$JOB/result"
+        else
+            printf 'FAIL:%s\n' "$name" > "$JOB/result"
+        fi
+        printf '%s' "$((SECONDS - WORKER_T0))" > "$JOB/secs"
+        exit 0
+    elif [ "$mode" = "fzf" ]; then
+        cp "$JOB/fzfqueue" "$home/fzfqueue"
+        env -u NO_FZF FZF_QUEUE="$home/fzfqueue" FZF_CALL_LOG="$home/fzf-calls" \
+            timeout 30 bash "$MANAGER" < "$JOB/feed" > "$log" 2>&1; rc=$?
+        if [ "$rc" -eq 124 ] || { [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; }; then
+            printf 'FAIL:%s:exit=%s\n' "$name" "$rc" > "$JOB/result"; exit 0
+        fi
+    else
+        timeout 30 bash "$MANAGER" < "$JOB/feed" > "$log" 2>&1; rc=$?
+        if [ "$rc" -eq 124 ]; then
+            printf 'FAIL:%s:timeout\n' "$name" > "$JOB/result"; exit 0
+        fi
+        if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
+            printf 'FAIL:%s:exit=%s\n' "$name" "$rc" > "$JOB/result"; exit 0
+        fi
     fi
-    if [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; then
-        FAIL=$((FAIL+1)); FAILED+=("$name:exit=$rc"); return
-    fi
+    ok=1
     [ -n "$marker" ] && ! grep -Fq "$marker" "$log" && ok=0
     grep -q "command not found" "$log" && ok=0
     grep -qE "^manager\.sh: line [0-9]+:|bash: " "$log" && ok=0
     if [ "$ok" != "1" ]; then
-        FAIL=$((FAIL+1))
-        FAILED+=("$name")
-        return
+        printf 'FAIL:%s\n' "$name" > "$JOB/result"; exit 0
     fi
     if [ -n "$filechk" ]; then
-        local glob="${filechk%%|*}" rest="${filechk#*|}"
-        local pos="${rest%%|*}" neg="${rest#*|}"
-        if [ -n "$glob" ] && ! compgen -G "$home/$glob" >/dev/null 2>&1; then
-            FAIL=$((FAIL+1))
-            FAILED+=("$name:file")
-            return
+        fglob="${filechk%%|*}"; frest="${filechk#*|}"
+        fpos="${frest%%|*}"; fneg="${frest#*|}"
+        if [ -n "$fglob" ] && ! compgen -G "$home/$fglob" >/dev/null 2>&1; then
+            printf 'FAIL:%s:file\n' "$name" > "$JOB/result"; exit 0
         fi
-        if [ -n "$pos" ] && ! grep -qE "$pos" "$log"; then
-            FAIL=$((FAIL+1))
-            FAILED+=("$name:pos")
-            return
+        if [ -n "$fpos" ] && ! grep -qE "$fpos" "$log"; then
+            printf 'FAIL:%s:pos\n' "$name" > "$JOB/result"; exit 0
         fi
-        if [ -n "$neg" ] && grep -qE "$neg" "$log"; then
-            FAIL=$((FAIL+1))
-            FAILED+=("$name:neg")
-            return
+        if [ -n "$fneg" ] && grep -qE "$fneg" "$log"; then
+            printf 'FAIL:%s:neg\n' "$name" > "$JOB/result"; exit 0
         fi
     fi
-    PASS=$((PASS+1))
+    printf 'PASS\n' > "$JOB/result"
+    printf '%s' "$((SECONDS - WORKER_T0))" > "$JOB/secs"
+    exit 0
+fi
+
+TOTAL=0 PASS=0 FAIL=0
+FAILED=()
+
+# ---- parallel test queue -------------------------------------------------
+# Helper tests (T/P/F) are queued here and run at the end in a bounded worker
+# pool (ETPM_TEST_JOBS, default 6). Inline scenario blocks in this file still
+# run sequentially. Each job gets its own home under tmp/<name>, its own feed
+# file and an environment snapshot (so FAKE_* toggles exported right before a
+# test still apply when the job runs later).
+# RAM-safe on Termux: each worker spawns several bash processes, so 16+
+# workers triggers Android's OOM killer on a phone. 4 is the default; override
+# with ETPM_TEST_JOBS for a beefier machine (hard cap 8).
+TEST_JOBS="${ETPM_TEST_JOBS:-4}"
+[ "$TEST_JOBS" -gt 8 ] 2>/dev/null && TEST_JOBS=8
+QUEUE_DIR="$PWD/tmp/.queue"
+RUNNER="$PWD/run-tests.sh"
+rm -rf "$QUEUE_DIR"
+mkdir -p "$QUEUE_DIR/jobs"
+JOB_SEQ=0
+
+enqueue() {
+    local mode="$1" name="$2" feed="$3" marker="$4" mgr="$5" filechk="$6"
+    shift 6
+    TOTAL=$((TOTAL + 1))
+    JOB_SEQ=$((JOB_SEQ + 1))
+    local job="$QUEUE_DIR/jobs/$JOB_SEQ-$name"
+    mkdir -p "$job"
+    cat "$feed" > "$job/feed" 2>/dev/null || : > "$job/feed"
+    printf '%s' "$name" > "$job/name"
+    printf '%s' "$marker" > "$job/marker"
+    printf '%s' "$mgr" > "$job/mgr"
+    printf '%s' "$filechk" > "$job/filechk"
+    printf '%s' "$mode" > "$job/mode"
+    : > "$job/fzfqueue"
+    local a
+    for a in "$@"; do printf '%s\n' "$a" >> "$job/fzfqueue"; done
+    export -p > "$job/env" 2>/dev/null || true
+    printf '%s\n' "$job" >> "$QUEUE_DIR/list"
 }
 
-T()  { run "$1" "$2" "$3" apt "$4"; }
-P()  { run "$1" "$2" "$3" pkg "$4"; }
+run()  { enqueue text "$1" "$2" "$3" "${4:-apt}" "${5:-}"; }
+T()    { run "$1" "$2" "$3" apt "$4"; }
+P()    { run "$1" "$2" "$3" pkg "$4"; }
 # F() — text-mode run with the fake fzf answering from a queue. Remaining args
 # become fzf answers, ONE QUEUE LINE each, popped in order; an empty queue
 # aborts (like ESC) so the typed/numeric fallbacks kick in.
 F() {
     local name="$1" feed="$2" marker="$3"; shift 3
-    run_fzf_q "$name" "$feed" "$marker" "$@"
-}
-
-run_fzf_q() {
-    local name="$1" feed="$2" marker="$3"; shift 3
-    TOTAL=$((TOTAL+1))
-    local home="$PWD/tmp/$name"
-    rm -rf "$home"
-    mkdir -p "$home/var/cache/apt/archives"
-    touch "$home/var/cache/apt/archives/python3_3.12_arm64.deb"
-    if [ -d "$PWD/seeds/$name" ]; then
-        cp -R "$PWD/seeds/$name/." "$home/"
-    fi
-    : > "$home/fzfqueue"
-    local a
-    for a in "$@"; do printf '%s\n' "$a" >> "$home/fzfqueue"; done
-    export HOME="$home" PREFIX="$home" MGR=apt
-    local log="$home/run.log"
-    env -u NO_FZF FZF_QUEUE="$home/fzfqueue" FZF_CALL_LOG="$home/fzf-calls" \
-        timeout 30 bash "$MANAGER" < "$feed" > "$log" 2>&1; local rc=$?
-    local ok=1
-    if [ "$rc" -eq 124 ] || { [ "$rc" -ne 0 ] && [ "$rc" -ne 1 ]; }; then
-        FAIL=$((FAIL+1)); FAILED+=("$name:exit=$rc"); return
-    fi
-    [ -n "$marker" ] && ! grep -Fq "$marker" "$log" && ok=0
-    grep -q "command not found" "$log" && ok=0
-    grep -qE "^manager\.sh: line [0-9]+:|bash: " "$log" && ok=0
-    if [ "$ok" != "1" ]; then
-        FAIL=$((FAIL+1)); FAILED+=("$name")
-        return
-    fi
-    PASS=$((PASS+1))
+    enqueue fzf "$name" "$feed" "$marker" apt "" "$@"
 }
 
 # --- regression (text/apt) ---
 T install_ok       <(printf '1\npython3\n')            "python3 installed!"
+T quickkey_install <(printf 'i\npython3\n')            "python3 installed!"
+T quickkey_whatsnew <(printf '?\n')                    "What's new"
 T no_apt_nag       <(printf '1\npython3\n')            "python3 installed!" "|python3 installed!|stable CLI"
 T uninstall_ok     <(printf '3\npython3\ny\n')         "python3 removed!"
 T list_ok          <(printf '4\n')                     "python3"
@@ -210,7 +241,7 @@ T owner_dash       <(printf '14\n-etc/passwd\n')             "Invalid file path"
 # --- coverage gaps: purge / restore / export-json / owner / doctor / favs unpin / history clear ---
 T purge_ok         <(printf '16\npython3\ny\n')              "python3 purged!"
 T restore_ok       <(printf '20\n%s/tmp/restore_ok/restore.txt\ny\n' "$PWD") "Restore complete!"
-T owner_ok         <(printf '14\n/usr/bin/python\n')         "python3"
+T owner_ok2        <(printf '14\n/usr/bin/python\n')         "python3"
 T doctor_ok        <(printf '23\ny\n')                       "All helper tools present!"
 T export_json      <(printf '21\n2\n\n')                     "Exported 2 packages" "pkg-export.json|"
 T fav_unpin        <(printf '30\n5\n\n30\n5\n')              "Favorites removed from the main menu"
@@ -417,24 +448,10 @@ P pkg_search         <(printf '2\nfiglet\n1\ny\n')              "figlet installe
 # shellcheck disable=SC2086  # $args is deliberately word-split
 cli() {
     local name="$1" args="$2" marker="$3"
-    TOTAL=$((TOTAL+1))
-    local home="$PWD/tmp/$name"
-    rm -rf "$home"; mkdir -p "$home/var/cache/apt/archives"
-    touch "$home/var/cache/apt/archives/python3_3.12_arm64.deb"
-    export HOME="$home" PREFIX="$home" MGR=apt
-    timeout 30 bash "$MANAGER" $args < /dev/null > "$home/run.log" 2>&1
-    local rc=$?
-    if [ "$rc" -ne 0 ]; then
-        FAIL=$((FAIL+1)); FAILED+=("$name:exit=$rc"); return
-    fi
-    if grep -Fq "$marker" "$home/run.log"; then
-        PASS=$((PASS+1))
-    else
-        FAIL=$((FAIL+1)); FAILED+=("$name")
-    fi
+    enqueue cli "$name" /dev/null "$marker" apt "" "$args"
 }
 cli cli_help        "--help"                "Usage:"
-cli cli_version     "--version"             "pkg-manager v6.0.0"
+cli cli_version     "--version"             "pkg-manager v7.0.0"
 cli cli_list_themes "--list-themes"         "Theme preview"
 cli cli_theme       "--theme dracula"       "Theme set to dracula"
 cli cli_export      "--export-theme rosepine" "colors.properties (theme: rosepine)"
@@ -620,6 +637,11 @@ esac
 case "$args" in
     *"--preview="*"{4}"*) ;;
     *) dok=0 ; echo "preview does not use the detail field {4}" ;;
+esac
+# and a FIFTH column naming the menu group (row 6 · PACKAGES & UPDATES).
+case "$args" in
+    *"--preview="*"{5}"*) ;;
+    *) dok=0 ; echo "preview does not use the menu-group field {5}" ;;
 esac
 if [ "$dok" -eq 1 ]; then PASS=$((PASS + 1)); else FAIL=$((FAIL + 1)); FAILED+=("menu_delim"); fi
 
@@ -835,22 +857,23 @@ cli cli_doctor       "--doctor"               "Health score"
 cli cli_backup       "--backup $PWD/tmp/cli_backup/pkg.txt" "Backed up"
 
 # --- v5.2: nala as a manager, with apt fallback when it is missing ---
-cli cli_mgr_nala_cfg  "--version"     "pkg-manager v6.0.0"
+cli cli_mgr_nala_cfg  "--version"     "pkg-manager v7.0.0"
 TOTAL=$((TOTAL + 1))
 home="$PWD/tmp/nala_fallback"
 rm -rf "$home"; mkdir -p "$home/var/cache/apt/archives"
 touch "$home/var/cache/apt/archives/python3_3.12_arm64.deb"
-# Build a PATH that has every Termux tool EXCEPT nala, so the fallback path is
-# genuinely exercised (nala is installed on most dev devices).
+# Build a PATH that has the Termux tools this test needs EXCEPT nala, so the
+# fallback path is genuinely exercised (nala is installed on most dev devices).
+# Never symlink the whole ~1800-file bin dir: that loop alone cost minutes.
 mkdir -p "$home/bin"
-for f in "$REAL_PREFIX"/bin/*; do
-    [ "$(basename "$f")" = "nala" ] || ln -sf "$f" "$home/bin/$(basename "$f")" 2>/dev/null || true
+for f in bash timeout rm mkdir touch cat sed grep tr cut sort head tail wc date mktemp awk base64 gzip; do
+    src=$(command -v "$f" 2>/dev/null) && ln -sf "$src" "$home/bin/$f"
 done
-out=$(HOME="$home" PREFIX="$home" MGR=nala NO_FZF=1 ICONS=emoji TERM=dumb PATH="$home/bin" \
+out=$(HOME="$home" PREFIX="$home" MGR=nala NO_FZF=1 ICONS=emoji TERM=dumb PATH="$home/bin:$PWD/fakebin" \
       timeout 20 bash "$MANAGER" --version < /dev/null 2>&1)
 # config validation must accept MGR=nala: the app runs (prints version) rather
 # than dying, and the fallback keeps every apt call working.
-if printf '%s\n' "$out" | grep -q "pkg-manager v6.0.0"; then
+if printf '%s\n' "$out" | grep -q "pkg-manager v7.0.0"; then
     PASS=$((PASS + 1))
 else
     FAIL=$((FAIL + 1)); FAILED+=("nala_fallback:$out")
@@ -905,9 +928,29 @@ else
     FAIL=$((FAIL + 1))
 fi
 
+# ---- run the queued helper tests in parallel ----------------------------
+INLINE_SECS=$SECONDS
+if [ -s "$QUEUE_DIR/list" ]; then
+    xargs -P "$TEST_JOBS" -n 1 bash "$RUNNER" --worker < "$QUEUE_DIR/list" >/dev/null 2>&1 || true
+    while IFS= read -r job; do
+        [ -n "$job" ] || continue
+        res=$(cat "$job/result" 2>/dev/null || printf 'FAIL:no-result')
+        if [ "$res" = "PASS" ]; then
+            PASS=$((PASS + 1))
+        else
+            FAIL=$((FAIL + 1))
+            FAILED+=("${res#FAIL:}")
+        fi
+    done < "$QUEUE_DIR/list"
+    slowest=$(while IFS= read -r job; do
+        printf '%s %s\n' "$(cat "$job/secs" 2>/dev/null || echo 0)" "$(basename "$job")"
+    done < "$QUEUE_DIR/list" | sort -rn | head -3 | tr '\n' ',' )
+    echo "slowest jobs: ${slowest%,}"
+fi
+
 echo
 echo "== RESULTS =="
-echo "TOTAL: $TOTAL  PASS: $PASS  FAIL: $FAIL"
+echo "TOTAL: $TOTAL  PASS: $PASS  FAIL: $FAIL  (inline ${INLINE_SECS}s · pool $((SECONDS - INLINE_SECS))s · jobs $TEST_JOBS)"
 if [ ${#FAILED[@]} -gt 0 ]; then
     echo "FAILED:"
     printf '  %s\n' "${FAILED[@]}"
